@@ -144,12 +144,7 @@ export function SlicerFields({
             />
           </Field>
           <Field label="Company">
-            <MultiSelect
-              allLabel="All companies"
-              value={filters.company}
-              options={companies.map((company) => ({ value: company.id, label: company.name }))}
-              onChange={(value) => onChange("company", value)}
-            />
+            <div className="flex h-9 w-full items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-sm" title={companies[0]?.name}>{companies[0]?.name || "Company unavailable"}</div>
           </Field>
           <Field label="Customer">
             <MultiSelect

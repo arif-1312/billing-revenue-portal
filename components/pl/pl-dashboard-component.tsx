@@ -704,22 +704,7 @@ export function PLDashboardComponent({
                   <Label className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
                     Company
                   </Label>
-                  <Select
-                    value={filters.company}
-                    onValueChange={(value) => updateFilter("company", value)}
-                  >
-                    <SelectTrigger className="h-10 w-full min-w-0 rounded-2xl border-slate-200 bg-slate-50 text-sm">
-                      <SelectValue placeholder="All Companies" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-2xl">
-                      <SelectItem value="all">All Companies</SelectItem>
-                      {companies?.map((company) => (
-                        <SelectItem key={company.id} value={company.id}>
-                          {company.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex h-10 w-full min-w-0 items-center truncate rounded-2xl border border-slate-200 bg-slate-50 px-3 text-sm" title={companies[0]?.name}>{companies[0]?.name || "Company unavailable"}</div>
                 </div>
 
                 <div className="min-w-0 space-y-2">

@@ -989,7 +989,7 @@ export async function getBillingDetailsByMonth(
         project !== "all" && {
         projectId: project,
       }),
-      project: { is: { companyId: activeCompany.companyId } },
+      AND: [{ project: { is: { companyId: activeCompany.companyId } } }],
 
       ...(company &&
         company !== "all" && {
@@ -1061,7 +1061,7 @@ export async function getCostDetailsByMonth(
 
   const data = await prisma.projectMonthlyPL.findMany({
     where: {
-      project: { is: { companyId: activeCompany.companyId } },
+      AND: [{ project: { is: { companyId: activeCompany.companyId } } }],
       month: dbMonth,
       year: dbYear,
 

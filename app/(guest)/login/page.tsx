@@ -21,7 +21,7 @@ async function SignInPage({
   const configuration = await getConfiguration();
   const companies = await prisma.company.findMany({
     where: { status: "ACTIVE", isActive: true },
-    select: { id: true, name: true, logo: true },
+    select: { id: true, name: true },
     orderBy: { name: "asc" },
   });
   const companyName = configuration?.name || "SY ASSOCIATES";
