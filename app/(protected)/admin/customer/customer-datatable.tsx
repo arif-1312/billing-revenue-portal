@@ -92,6 +92,7 @@ export default function CustomerDataTable({
         data={tableData}
         columns={columns}
         title={title}
+        showCloseButton
         actions={canCreate ? <Button onClick={openCreateForm}>Add Customer</Button> : actions}
       />
       <Dialog open={formMode !== null} onOpenChange={(open) => !open && closeForm()}>

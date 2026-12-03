@@ -76,6 +76,7 @@ import z from "zod";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { Card, CardContent } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
+import { SearchableCreateSelect, type SearchableOption } from "@/components/ui/searchable-create-select";
 import {
   formatBillingCycleLabel,
   MONTH_NAMES,
@@ -85,9 +86,10 @@ import {
 } from "@/lib/billing-cycle-utils";
 
 import ContractTypeForm from "@/components/contract-type/contract-type-form";
+import ServiceTypeForm from "@/components/service-type/service-type-form";
+import { QuickCreatePartyForm } from "@/components/purchase-order/quick-create-party-form";
 
 type PurchaseOrderFormValues = z.infer<typeof purchaseOrderSchema>;
-const ADD_CONTRACT_TYPE_OPTION = "__add_contract_type__";
 const PENDING_CONTRACT_TYPE_STORAGE_KEY = "billing-revenue:pending-po-contract-type";
 type PurchaseOrderFormData = Partial<PurchaseOrderFormValues> & {
   billingCycles?: Array<
@@ -332,6 +334,10 @@ const POForm = ({
   data,
   update = false,
   contractDurations,
+  canCreateCustomer = false,
+  canCreateVendor = false,
+  canCreateContractType = false,
+  canCreateServiceType = false,
 }: {
   billingPlan: BillingPlan[];
   serviceType: ServiceType[];
@@ -342,6 +348,10 @@ const POForm = ({
   data?: PurchaseOrderFormData;
   update: boolean;
   contractDurations: ContractDuration[];
+  canCreateCustomer?: boolean;
+  canCreateVendor?: boolean;
+  canCreateContractType?: boolean;
+  canCreateServiceType?: boolean;
 }) => {
   const router = useRouter();
   const id = data?.id;
@@ -371,10 +381,64 @@ const POForm = ({
   const [contractTypeOptions, setContractTypeOptions] = useState<
     Array<Pick<ContractType, "id" | "name">>
   >(contractType);
+  const [serviceTypeOptions, setServiceTypeOptions] = useState(serviceType);
+  const [customerSelectOptions, setCustomerSelectOptions] = useState<SearchableOption[]>(
+    customers.map((customer) => ({
+      value: String(customer.id),
+      label: [customer.firstName, customer.lastName].filter(Boolean).join(" "),
+      code: customer.customerCode,
+      searchText: customer.companyName,
+    })),
+  );
+  const [vendorSelectOptions, setVendorSelectOptions] = useState<SearchableOption[]>(
+    vendors.map((vendor) => {
+      const fullName = [vendor.firstName, vendor.lastName].filter(Boolean).join(" ");
+      return {
+        value: String(vendor.id),
+        label: vendor.companyName || fullName || vendor.vendorCode || "Vendor",
+        code: vendor.vendorCode,
+        searchText: fullName,
+      };
+    }),
+  );
   const [selectedContractTypeId, setSelectedContractTypeId] = useState(
     String(data?.contractId ?? ""),
   );
-  const [isAddContractTypeDialogOpen, setIsAddContractTypeDialogOpen] = useState(false)
+  const billingPlanOptions = billingPlan.flatMap((plan) => {
+    if (!plan.id) return [];
+
+    return [{
+      value: String(plan.id),
+      label: plan.name || "Billing Plan",
+      searchText: plan.totalBillingCycles
+        ? `${plan.totalBillingCycles} cycles`
+        : "",
+    }];
+  });
+  const serviceTypeSearchOptions = serviceTypeOptions.flatMap((service) => {
+    if (!service.id) return [];
+
+    return [{ value: String(service.id), label: service.name || "Service Type" }];
+  });
+  const contractDurationOptions = contractDurations.flatMap((duration) => {
+    if (!duration.id) return [];
+
+    return [{
+      value: String(duration.id),
+      label: duration.name || "Contract Duration",
+      searchText: duration.totalNumberOfMonths
+        ? `${duration.totalNumberOfMonths} months`
+        : "",
+    }];
+  });
+  const contractTypeSearchOptions = contractTypeOptions.flatMap((contract) => {
+    if (!contract.id) return [];
+
+    return [{
+      value: String(contract.id),
+      label: contract.name || "Contract Type",
+    }];
+  });
   // ---------------- WATCHERS ----------------
   const [
     watchBillingPlan,
@@ -420,17 +484,6 @@ const POForm = ({
       ),
     [contractTypeOptions, watchContractId],
   );
-  const selectedContractTypeName = contractTypeOptions.find(
-    (contract) => String(contract.id) === selectedContractTypeId,
-  )?.name;
-  console.log("[contract type display]", {
-    selectedId: selectedContractTypeId,
-    formContractId: watchContractId,
-    update,
-    purchaseOrderId: id,
-    selectedName: selectedContractTypeName,
-    options: contractTypeOptions.map(({ id, name }) => ({ id, name })),
-  });
   const isOTSSelected = React.useMemo(
     () => isOTSContractType(selectedContractType?.name),
     [selectedContractType?.name],
@@ -804,12 +857,6 @@ const POForm = ({
     if (!update || !data) return;
 
     const purchaseOrderId = String(data.id ?? "");
-    console.log("[purchase order update reset]", {
-      purchaseOrderId,
-      contractId: data.contractId,
-      alreadyInitialized:
-        initializedPurchaseOrderIdRef.current === purchaseOrderId,
-    });
     if (initializedPurchaseOrderIdRef.current === purchaseOrderId) return;
     initializedPurchaseOrderIdRef.current = purchaseOrderId;
 
@@ -993,46 +1040,25 @@ const POForm = ({
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit(onSubmit, (errors) => {
-          console.log("FORM ERRORS:", errors);
+        onSubmit={form.handleSubmit(onSubmit, () => {
           toast.error("Validation failed");
         })}
         className="space-y-6"
       >
         <Tabs defaultValue="general" className="w-full">
           <TabsList
-            className="
-            inline-flex h-14 items-center gap-2 rounded-2xl
-            bg-gradient-to-r from-sky-50 to-blue-100
-            p-2 shadow-sm border border-sky-200
-            "
+            className="h-12 gap-1 rounded-xl border border-border bg-muted p-1 shadow-sm"
           >
             <TabsTrigger
               value="general"
-              className="
-              rounded-xl px-6 py-2.5 text-sm font-semibold
-              text-slate-600 transition-all duration-300
-              hover:bg-white hover:text-slate-900
-              data-[state=active]:bg-white
-              data-[state=active]:text-sky-600
-              data-[state=active]:shadow-md
-              data-[state=active]:scale-[1.02]
-              "
+              className="rounded-lg px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
             >
               General
             </TabsTrigger>
 
             <TabsTrigger
               value="billing-cycle"
-              className="
-              rounded-xl px-6 py-2.5 text-sm font-semibold
-              text-slate-600 transition-all duration-300
-              hover:bg-white hover:text-slate-900
-              data-[state=active]:bg-white
-              data-[state=active]:text-sky-600
-              data-[state=active]:shadow-md
-              data-[state=active]:scale-[1.02]
-              "
+              className="rounded-lg px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
             >
               Billing Cycle
             </TabsTrigger>
@@ -1103,26 +1129,13 @@ const POForm = ({
                   <FormItem className={themedFieldClassName}>
                     <FormLabel className={themedLabelClassName}>Company</FormLabel>
                     <FormControl>
-                      <Select
+                      <SearchableCreateSelect
+                        ariaLabel="Company"
+                        placeholder="Select Company"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className={themedSelectTriggerClassName}>
-                          <SelectValue placeholder="Select Company" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {companies.map((company) => (
-                              <SelectItem
-                                key={company.id}
-                                value={String(company.id)}
-                              >
-                                {company.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                        options={companies.flatMap((company) => company.id ? [{ value: String(company.id), label: company.name || "Company" }] : [])}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1158,26 +1171,36 @@ const POForm = ({
                   <FormItem className={themedFieldClassName}>
                     <FormLabel className={themedLabelClassName}>Service Type</FormLabel>
                     <FormControl>
-                      <Select
+                      <SearchableCreateSelect
+                        ariaLabel="Service Type"
+                        placeholder="Select Service Type"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className={themedSelectTriggerClassName}>
-                          <SelectValue placeholder="Select Service Type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {serviceType.map((service) => (
-                              <SelectItem
-                                key={service.id}
-                                value={String(service.id)}
-                              >
-                                {service.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                        options={serviceTypeSearchOptions}
+                        canCreate={canCreateServiceType}
+                        addMoreLabel="Add More Service Type"
+                        createTitle="Add Service Type"
+                        createDescription="Enter the details to add a service type."
+                        renderCreateForm={(initialName, onCreated) => (
+                          <ServiceTypeForm
+                            update={false}
+                            initialName={initialName}
+                            onSuccess={(serviceTypeId, serviceTypeName) => {
+                              if (!serviceTypeId) return;
+
+                              const name = serviceTypeName?.trim() || initialName;
+                              setServiceTypeOptions((currentOptions) =>
+                                currentOptions.some(
+                                  (option) => String(option.id) === serviceTypeId,
+                                )
+                                  ? currentOptions
+                                  : [...currentOptions, { id: serviceTypeId, name }],
+                              );
+                              onCreated({ value: serviceTypeId, label: name });
+                            }}
+                          />
+                        )}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1192,26 +1215,13 @@ const POForm = ({
                   <FormItem className={themedFieldClassName}>
                     <FormLabel className={themedLabelClassName}>Contract Duration</FormLabel>
                     <FormControl>
-                      <Select
+                      <SearchableCreateSelect
+                        ariaLabel="Contract Duration"
+                        placeholder="Contract Duration"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className={themedSelectTriggerClassName}>
-                          <SelectValue placeholder="Contract Duration" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {contractDurations.map((contract) => (
-                              <SelectItem
-                                key={contract.id}
-                                value={String(contract.id)}
-                              >
-                                {contract.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                        options={contractDurationOptions}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1226,14 +1236,11 @@ const POForm = ({
                   <FormItem className={themedFieldClassName}>
                     <FormLabel className={themedLabelClassName}>Contract Type</FormLabel>
                     <FormControl>
-                      <Select
+                      <SearchableCreateSelect
+                        ariaLabel="Contract Type"
+                        placeholder="Contract Type"
                         value={selectedContractTypeId}
                         onValueChange={(value) => {
-                          if (value === ADD_CONTRACT_TYPE_OPTION) {
-                            setIsAddContractTypeDialogOpen(true);
-                            return;
-                          }
-
                           try {
                             window.sessionStorage.removeItem(
                               `${PENDING_CONTRACT_TYPE_STORAGE_KEY}:${id ?? "create"}`,
@@ -1244,44 +1251,40 @@ const POForm = ({
                           setSelectedContractTypeId(value);
                           field.onChange(value);
                         }}
-                      >
-                        <SelectTrigger
-                          aria-label={selectedContractTypeName ?? "Contract Type"}
-                          className={`${themedSelectTriggerClassName} relative`}
-                        >
-                          <SelectValue
-                            placeholder="Contract Type"
-                            className="sr-only"
+                        options={contractTypeSearchOptions}
+                        canCreate={canCreateContractType}
+                        addMoreLabel="Add More Contract Type"
+                        createTitle="Add Contract Type"
+                        createDescription="Enter the details to add a contract type."
+                        renderCreateForm={(initialName, onCreated) => (
+                          <ContractTypeForm
+                            update={false}
+                            initialName={initialName}
+                            onSuccess={(contractTypeId, contractTypeName) => {
+                              if (!contractTypeId) return;
+                              const name = contractTypeName?.trim() || initialName;
+                              setContractTypeOptions((currentOptions) =>
+                                currentOptions.some((option) => String(option.id) === contractTypeId)
+                                  ? currentOptions
+                                  : [...currentOptions, { id: contractTypeId, name }],
+                              );
+                              try {
+                                window.sessionStorage.setItem(
+                                  `${PENDING_CONTRACT_TYPE_STORAGE_KEY}:${id ?? "create"}`,
+                                  JSON.stringify({
+                                    id: contractTypeId,
+                                    name,
+                                    expiresAt: Date.now() + 30_000,
+                                  }),
+                                );
+                              } catch {
+                                // The in-memory selection still works if storage is unavailable.
+                              }
+                              onCreated({ value: contractTypeId, label: name });
+                            }}
                           />
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-y-0 left-3 right-10 flex items-center truncate"
-                          >
-                            {selectedContractTypeName ?? "Contract Type"}
-                          </span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {contractTypeOptions.map((contract) => (
-                              <SelectItem
-                                key={contract.id}
-                                value={String(contract.id)}
-                              >
-                                {contract.name}
-                              </SelectItem>
-                            ))}
-                            <SelectItem
-                              value={ADD_CONTRACT_TYPE_OPTION}
-                              className="mt-1 border-t border-slate-200 pt-2 font-medium text-sky-700 focus:text-sky-800"
-                            >
-                              <span className="flex items-center gap-2">
-                                <Plus className="h-4 w-4" />
-                                Add More Contract Type
-                              </span>
-                            </SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                        )}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1441,23 +1444,13 @@ const POForm = ({
                   <FormItem className={themedFieldClassName}>
                     <FormLabel className={themedLabelClassName}>Billing Plan</FormLabel>
                     <FormControl>
-                      <Select
+                      <SearchableCreateSelect
+                        ariaLabel="Billing Plan"
+                        placeholder="Select Billing Plan"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className={themedSelectTriggerClassName}>
-                          <SelectValue placeholder="Select Billing Plan" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {billingPlan.map((bp) => (
-                              <SelectItem key={bp.id} value={String(bp.id)}>
-                                {bp.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                        options={billingPlanOptions}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1472,26 +1465,31 @@ const POForm = ({
                   <FormItem className={themedFieldClassName}>
                     <FormLabel className={themedLabelClassName}>Customer</FormLabel>
                     <FormControl>
-                      <Select
+                      <SearchableCreateSelect
+                        ariaLabel="Customer"
+                        placeholder="Customer"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className={themedSelectTriggerClassName}>
-                          <SelectValue placeholder="Customer" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {customers.map((customer) => (
-                              <SelectItem
-                                key={customer.id}
-                                value={String(customer.id)}
-                              >
-                                {customer.firstName} {customer.lastName}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                        options={customerSelectOptions}
+                        canCreate={canCreateCustomer}
+                        addMoreLabel="Add More Customer"
+                        createTitle="Add Customer"
+                        createDescription="Add a customer and select it for this revenue record."
+                        renderCreateForm={(initialName, onCreated) => (
+                          <QuickCreatePartyForm
+                            key={`customer-${initialName}`}
+                            kind="customer"
+                            initialName={initialName}
+                            existingOptions={customerSelectOptions}
+                            onCreated={(option) => {
+                              setCustomerSelectOptions((current) =>
+                                current.some((item) => item.value === option.value) ? current : [...current, option],
+                              );
+                              onCreated(option);
+                            }}
+                          />
+                        )}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1506,32 +1504,31 @@ const POForm = ({
                   <FormItem className={themedFieldClassName}>
                     <FormLabel className={themedLabelClassName}>Vendor</FormLabel>
                     <FormControl>
-                      <Select
+                      <SearchableCreateSelect
+                        ariaLabel="Vendor"
+                        placeholder="Vendor"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className={themedSelectTriggerClassName}>
-                          <SelectValue placeholder="Vendor" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {vendors.map((vendor) => {
-                              const fullName = [vendor.firstName, vendor.lastName]
-                                .filter(Boolean)
-                                .join(" ");
-
-                              return (
-                                <SelectItem
-                                  key={vendor.id}
-                                  value={String(vendor.id)}
-                                >
-                                  {vendor.companyName || fullName || vendor.vendorCode}
-                                </SelectItem>
+                        options={vendorSelectOptions}
+                        canCreate={canCreateVendor}
+                        addMoreLabel="Add More Vendor"
+                        createTitle="Add Vendor"
+                        createDescription="Add a vendor and select it for this revenue record."
+                        renderCreateForm={(initialName, onCreated) => (
+                          <QuickCreatePartyForm
+                            key={`vendor-${initialName}`}
+                            kind="vendor"
+                            initialName={initialName}
+                            existingOptions={vendorSelectOptions}
+                            onCreated={(option) => {
+                              setVendorSelectOptions((current) =>
+                                current.some((item) => item.value === option.value) ? current : [...current, option],
                               );
-                            })}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                              onCreated(option);
+                            }}
+                          />
+                        )}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1671,15 +1668,15 @@ const POForm = ({
                 </Card>
               </div>
             ) : (
-              <Card className="border border-dashed border-sky-200 bg-gradient-to-b from-white to-sky-50/70 shadow-[0_20px_52px_-34px_rgba(14,165,233,0.32)]">
-                <CardContent className="py-10 text-center text-slate-500">
+              <Card className="border border-dashed border-border bg-card shadow-sm">
+                <CardContent className="flex min-h-36 items-center justify-center py-8 text-center text-sm text-muted-foreground">
                   <div className="space-y-4">
                     <p>No billing cycles generated yet.</p>
                     {canManageManualBillingCycles ? (
                       <Button
                         type="button"
                         variant="outline"
-                        className="border-sky-200 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+                        className="border-primary/30 text-primary hover:bg-accent hover:text-accent-foreground"
                         onClick={openAddBillingCycleDialog}
                       >
                         <Plus className="h-4 w-4" />
@@ -1709,74 +1706,6 @@ const POForm = ({
           </Button>
         </div>
       </form>
-      <Dialog
-        open={isAddContractTypeDialogOpen}
-        onOpenChange={setIsAddContractTypeDialogOpen}
-      >
-        <DialogContent
-          scrollBody
-          className="max-h-[90vh] sm:max-w-2xl"
-          onInteractOutside={(event) => event.preventDefault()}
-        >
-          <DialogHeader>
-            <DialogTitle>Add Contract Type</DialogTitle>
-            <DialogDescription>
-              Enter the details to add a contract type.
-            </DialogDescription>
-          </DialogHeader>
-          <ContractTypeForm
-            update={false}
-            onSuccess={(contractTypeId, contractTypeName) => {
-              if (!contractTypeId) return;
-
-              if (contractTypeName) {
-                try {
-                  window.sessionStorage.setItem(
-                    `${PENDING_CONTRACT_TYPE_STORAGE_KEY}:${id ?? "create"}`,
-                    JSON.stringify({
-                      id: contractTypeId,
-                      name: contractTypeName,
-                      expiresAt: Date.now() + 30_000,
-                    }),
-                  );
-                } catch {
-                  // The in-memory selection still works if storage is unavailable.
-                }
-              }
-
-              console.log("[contract type created]", {
-                id: contractTypeId,
-                name: contractTypeName,
-              });
-
-              setContractTypeOptions((currentOptions) =>
-                currentOptions.some(
-                  (option) => String(option.id) === contractTypeId,
-                ) || !contractTypeName
-                  ? currentOptions
-                  : [
-                    ...currentOptions,
-                    { id: contractTypeId, name: contractTypeName },
-                  ],
-              );
-              setSelectedContractTypeId(contractTypeId);
-              form.setValue("contractId", contractTypeId, {
-                shouldDirty: true,
-                shouldValidate: true,
-              });
-
-              console.log(
-                "[PO contractId after setValue]",
-                form.getValues("contractId"),
-              );
-
-              void form.trigger("contractId");
-              setIsAddContractTypeDialogOpen(false);
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-
       <Dialog
         open={isAddCycleDialogOpen}
         onOpenChange={setIsAddCycleDialogOpen}

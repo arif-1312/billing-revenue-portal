@@ -6,40 +6,96 @@ import { buildMimeMessage, escapeSmtpData, type OutboundMail } from "./mime"
 
 type SmtpSocket = net.Socket
 
+export function createSmtpSession(config: SmtpConfig) {
+  let socket: SmtpSocket | null = null
+  let connectionPromise: Promise<SmtpSocket> | null = null
+  let connectionError: Error | null = null
+  let sendQueue = Promise.resolve()
+
+  async function connectAndAuthenticate() {
+    if (connectionError) throw connectionError
+    if (socket && !socket.destroyed) return socket
+    if (connectionPromise) return connectionPromise
+
+    connectionPromise = (async () => {
+      let nextSocket = await connect(config)
+      try {
+        await expectCode(nextSocket, [220])
+        await command(nextSocket, "EHLO billing-portal", [250])
+
+        if (!config.secure) {
+          await command(nextSocket, "STARTTLS", [220])
+          nextSocket = await upgradeToTls(nextSocket, config.host)
+          armTimeout(nextSocket)
+          await command(nextSocket, "EHLO billing-portal", [250])
+        }
+
+        await command(nextSocket, "AUTH LOGIN", [334])
+        await command(nextSocket, Buffer.from(config.user).toString("base64"), [334])
+        await command(nextSocket, Buffer.from(config.password).toString("base64"), [235])
+        socket = nextSocket
+        return nextSocket
+      } catch (error) {
+        nextSocket.destroy()
+        connectionError = error instanceof Error ? error : new Error("SMTP authentication failed")
+        throw connectionError
+      }
+    })()
+
+    try {
+      return await connectionPromise
+    } finally {
+      connectionPromise = null
+    }
+  }
+
+  async function send(input: OutboundMail) {
+    const sendTask = sendQueue.then(async () => {
+      const activeSocket = await connectAndAuthenticate()
+      const mime = buildMimeMessage({
+        ...input,
+        fromName: config.fromName,
+        fromAddress: config.fromAddress,
+      })
+
+      await command(activeSocket, `MAIL FROM:<${config.fromAddress}>`, [250])
+      for (const recipient of mime.recipients) {
+        await command(activeSocket, `RCPT TO:<${recipient}>`, [250, 251])
+      }
+
+      await command(activeSocket, "DATA", [354])
+      activeSocket.write(`${escapeSmtpData(mime.message)}\r\n.\r\n`)
+      await expectCode(activeSocket, [250])
+    })
+
+    sendQueue = sendTask.catch(() => undefined)
+    return sendTask
+  }
+
+  async function close() {
+    await sendQueue
+    const activeSocket = socket
+    socket = null
+    if (!activeSocket || activeSocket.destroyed) return
+
+    try {
+      await command(activeSocket, "QUIT", [221])
+    } catch {
+      // The delivered messages do not depend on a successful SMTP QUIT.
+    } finally {
+      activeSocket.end()
+    }
+  }
+
+  return { send, close }
+}
+
 export async function sendSmtpMail(config: SmtpConfig, input: OutboundMail) {
-  const mime = buildMimeMessage({
-    ...input,
-    fromName: config.fromName,
-    fromAddress: config.fromAddress,
-  })
-  let socket = await connect(config)
-
+  const session = createSmtpSession(config)
   try {
-    await expectCode(socket, [220])
-    await command(socket, `EHLO billing-portal`, [250])
-
-    if (!config.secure) {
-      await command(socket, "STARTTLS", [220])
-      socket = await upgradeToTls(socket, config.host)
-      armTimeout(socket)
-      await command(socket, "EHLO billing-portal", [250])
-    }
-
-    await command(socket, "AUTH LOGIN", [334])
-    await command(socket, Buffer.from(config.user).toString("base64"), [334])
-    await command(socket, Buffer.from(config.password).toString("base64"), [235])
-    await command(socket, `MAIL FROM:<${config.fromAddress}>`, [250])
-
-    for (const recipient of mime.recipients) {
-      await command(socket, `RCPT TO:<${recipient}>`, [250, 251])
-    }
-
-    await command(socket, "DATA", [354])
-    socket.write(`${escapeSmtpData(mime.message)}\r\n.\r\n`)
-    await expectCode(socket, [250])
-    await command(socket, "QUIT", [221])
+    await session.send(input)
   } finally {
-    socket.end()
+    await session.close()
   }
 }
 

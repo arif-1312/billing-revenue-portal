@@ -83,7 +83,10 @@ export async function getCustomers() {
   })
 }
 
-export async function createCustomer(data: Customer) {
+export async function createCustomer(
+  data: Customer,
+  options: { revalidate?: boolean } = {},
+) {
 
   try {
     const access = await requirePermission("/admin/customer", "create");
@@ -117,12 +120,15 @@ export async function createCustomer(data: Customer) {
       ]),
     })
 
-    revalidatePath("/admin/customer");
-    revalidatePath("/admin/customer/create");
+    if (options.revalidate !== false) {
+      revalidatePath("/admin/customer");
+      revalidatePath("/admin/customer/create");
+    }
 
     return {
       success: true,
-      message: "Customer created successfully"
+      message: "Customer created successfully",
+      customerId: created.id,
     }
 
   } catch (error) {

@@ -1,6 +1,7 @@
 export const MAX_EMAIL_ATTEMPTS = 5
 export const STALE_EMAIL_LOCK_MINUTES = 10
-export const UNCONFIGURED_RETRY_MS = 15 * 60 * 1000
+export const DEFERRED_RETRY_MS = 15 * 60 * 1000
+export const UNCONFIGURED_RETRY_MS = DEFERRED_RETRY_MS
 
 export type EmailJobState = "PENDING" | "PROCESSING" | "SENT" | "FAILED" | "RETRYING"
 
@@ -55,7 +56,7 @@ export function deliveryOutcome(input: {
     return {
       status: "PENDING" as const,
       attemptCount: input.attemptCount,
-      nextAttemptAt: new Date(input.now.getTime() + UNCONFIGURED_RETRY_MS),
+      nextAttemptAt: new Date(input.now.getTime() + DEFERRED_RETRY_MS),
       sentAt: null,
       lastError: input.error?.trim() || "Email service is not configured.",
       lastAttemptAt: null,

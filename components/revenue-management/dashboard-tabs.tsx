@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 
 export const DASHBOARD_VIEWS = [
   { id: "overview", label: "Overview" },
+  { id: "billing", label: "Billing" },
+  { id: "collection", label: "Collection" },
   { id: "forecast", label: "Forecast" },
   { id: "customers", label: "Customer Analysis" },
   { id: "companies", label: "Company-wise Billing" },

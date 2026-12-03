@@ -80,6 +80,7 @@ export default function ServiceTypeDataTable({
       data={tableData}
       columns={columns}
       title={title}
+        showCloseButton
       actions={canCreate ? (
         <Button className="rounded-xl bg-sky-600 text-white shadow-sm hover:bg-sky-700" onClick={openCreateForm}>
           Add Service Type

@@ -436,8 +436,9 @@ export function ManagementReport({
               ))}
             </div>
           ) : null}
-          {summary && view === "overview" ? (
+          {summary && (view === "overview" || view === "billing" || view === "collection") ? (
             <OverviewView
+      mode={view === "overview" ? "all" : view}
       billed={billedGross}
       netBilled={netBilled}
               collected={collected}

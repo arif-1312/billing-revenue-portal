@@ -8,6 +8,7 @@ import { toast } from "sonner"
 
 import { retryEmailJob, saveEmailCategories, sendTestEmail } from "@/lib/actions/email-admin"
 import { Button } from "@/components/ui/button"
+import { SettingsCloseButton } from "@/components/ui/settings-close-button"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { NotificationCategory } from "@/lib/notifications/types"
 import { cn } from "@/lib/utils"
@@ -124,9 +125,12 @@ export function EmailAdminPanel({ data }: { data: EmailAdminView }) {
               </p>
             </div>
           </div>
-          <Button type="button" disabled={!data.canEdit || pending === "test"} onClick={() => void onTest()}>
-            Send test to me
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button type="button" disabled={!data.canEdit || pending === "test"} onClick={() => void onTest()}>
+              Send test to me
+            </Button>
+            <SettingsCloseButton />
+          </div>
         </header>
         <div className="grid gap-3 px-4 py-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-4">
           <StatusTile label="Service" value={data.status.configured ? "Ready" : "Not configured"} />

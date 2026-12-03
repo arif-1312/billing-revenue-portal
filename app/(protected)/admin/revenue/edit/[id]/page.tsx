@@ -39,6 +39,17 @@ const EditPOPage = async ({ params }: EditPOPageProps) => {
   if (!canEdit) {
     redirect("/404");
   }
+  const [
+    canCreateCustomer,
+    canCreateVendor,
+    canCreateContractType,
+    canCreateServiceType,
+  ] = await Promise.all([
+    canAccess("/admin/customer", "create"),
+    canAccess("/admin/vendor", "create"),
+    canAccess("/admin/contract-type", "create"),
+    canAccess("/admin/service-type", "create"),
+  ]);
 
   return (
     <EditPageShell
@@ -57,6 +68,10 @@ const EditPOPage = async ({ params }: EditPOPageProps) => {
         customers={customers as Customer[]}
         vendors={vendors as Vendor[]}
         contractDurations={contractDurations}
+        canCreateCustomer={canCreateCustomer}
+        canCreateVendor={canCreateVendor}
+        canCreateContractType={canCreateContractType}
+        canCreateServiceType={canCreateServiceType}
       />
     </EditPageShell>
   );

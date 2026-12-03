@@ -59,13 +59,15 @@ export async function createServiceType(data: Role) {
     const company = await getActiveCompanyContext();
     if (!company) return { success: false, message: "Unauthorized" };
 
-    await prisma.serviceType.create({
-      data: { ...payload, companyId: company.companyId }
+    const createdServiceType = await prisma.serviceType.create({
+      data: { ...payload, companyId: company.companyId },
+      select: { id: true },
     })
 
     return {
       success: true,
-      message: "service type created successfully"
+      message: "service type created successfully",
+      serviceTypeId: createdServiceType.id,
     }
 
   } catch (error) {

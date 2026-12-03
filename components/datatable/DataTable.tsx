@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { cn } from "@/lib/utils";
+import { SettingsCloseButton } from "@/components/ui/settings-close-button";
 
 /* ✅ NEW IMPORTS (shadcn dropdown) */
 import {
@@ -43,6 +44,7 @@ interface DataTableProps<TData, TValue> {
   data: TData[];
   title?: string;
   actions?: React.ReactNode;
+  showCloseButton?: boolean;
   className?: string;
   tableWidth?: "full" | "content";
   rowClassName?: (row: TData, index: number) => string;
@@ -81,6 +83,7 @@ export function DataTable<TData, TValue>({
   data,
   title = "",
   actions,
+  showCloseButton = false,
   className,
   tableWidth = "full",
   rowClassName,
@@ -140,8 +143,9 @@ export function DataTable<TData, TValue>({
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <CardTitle className="text-2xl font-bold">{title}</CardTitle>
 
-          <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex flex-wrap items-center gap-2">
             {actions}
+            {showCloseButton ? <SettingsCloseButton /> : null}
 
             {/* ✅ COLUMN TOGGLE BUTTON */}
             <DropdownMenu>

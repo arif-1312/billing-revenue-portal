@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { SettingsCloseButton } from "@/components/ui/settings-close-button"
 import { Input } from "@/components/ui/input"
 import {
   deleteNotification,
@@ -99,15 +100,18 @@ export function NotificationCentre(data: NotificationCentreData) {
               : `${data.unreadCount} unread notifications`}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="border-sky-100"
-          disabled={data.unreadCount === 0 || markingAll}
-          onClick={() => void onReadAll()}
-        >
-          Mark all as read
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="border-sky-100"
+            disabled={data.unreadCount === 0 || markingAll}
+            onClick={() => void onReadAll()}
+          >
+            Mark all as read
+          </Button>
+          <SettingsCloseButton />
+        </div>
       </header>
 
       <div className="md:flex">
@@ -260,7 +264,10 @@ export function NotificationCentre(data: NotificationCentreData) {
 
 export function NotificationCentreError({ message }: { message: string }) {
   return (
-    <section className="rounded-2xl border border-sky-100 bg-white px-6 py-16 text-center shadow-sm">
+    <section className="rounded-2xl border border-sky-100 bg-white px-6 py-8 text-center shadow-sm">
+      <div className="flex justify-end">
+        <SettingsCloseButton />
+      </div>
       <h1 className="text-lg font-semibold text-slate-900">Notification centre</h1>
       <p className="mt-2 text-sm text-slate-600">{message}</p>
     </section>

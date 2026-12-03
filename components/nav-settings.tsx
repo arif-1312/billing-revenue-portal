@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { IconChevronUp } from "@tabler/icons-react"
 import { SettingsIcon } from "lucide-react"
+import { useState } from "react"
 
 import {
   DropdownMenu,
@@ -20,6 +21,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { SettingsCloseButton } from "@/components/ui/settings-close-button"
 
 type SettingsItem = {
   title: string
@@ -34,6 +36,7 @@ export function NavSettings({
 }) {
   const pathname = usePathname()
   const { isMobile } = useSidebar()
+  const [open, setOpen] = useState(false)
 
   if (!items.length) {
     return null
@@ -44,7 +47,7 @@ export function NavSettings({
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <DropdownMenu>
+        <DropdownMenu open={open} onOpenChange={setOpen}>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
@@ -70,11 +73,19 @@ export function NavSettings({
             sideOffset={10}
           >
             <DropdownMenuLabel className="px-3 py-3 font-normal">
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-[var(--sidebar-heading)]">Settings</p>
-                <p className="text-xs text-[var(--sidebar-settings-subtitle)]">
-                  Manage master data and access options
-                </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-[var(--sidebar-heading)]">Settings</p>
+                  <p className="text-xs text-[var(--sidebar-settings-subtitle)]">
+                    Manage master data and access options
+                  </p>
+                </div>
+                <div className="-mr-1 -mt-1">
+                  <SettingsCloseButton
+                    ariaLabel="Close Settings options"
+                    onClose={() => setOpen(false)}
+                  />
+                </div>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

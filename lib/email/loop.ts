@@ -4,6 +4,18 @@ const globalState = globalThis as typeof globalThis & {
   emailProcessingLoop?: boolean
 }
 
+async function runEmailCycle() {
+  const { syncStateNotificationsIfDue } = await import("@/lib/notifications/store")
+
+  try {
+    await syncStateNotificationsIfDue()
+  } catch {
+    console.error("Scheduled payment and renewal reminders could not be synced")
+  }
+
+  return processEmailBatch({ limit: 20 })
+}
+
 export function startEmailProcessingLoop(options?: { keepAlive?: boolean }) {
   if (globalState.emailProcessingLoop) return
   globalState.emailProcessingLoop = true
@@ -14,7 +26,7 @@ export function startEmailProcessingLoop(options?: { keepAlive?: boolean }) {
   )
 
   const run = () => {
-    void processEmailBatch({ limit: 20 })
+    void runEmailCycle()
       .then((result) => {
         if (result.processed > 0) {
           console.log(

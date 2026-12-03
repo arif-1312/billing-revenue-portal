@@ -7,26 +7,26 @@ export const EMAIL_CATEGORY_COPY: Record<
   PURCHASE_ORDER: {
     label: "Purchase order notifications",
     description:
-      "Created, updated, closed, and expiring purchase orders. These are emailed.",
+      "Created, updated, and closed purchase orders, plus renewal and expiry reminders. These are emailed.",
   },
   INVOICE: {
     label: "Invoice notifications",
     description:
-      "Invoice creation, updates, and payment completion. These stay in the notification centre.",
+      "Invoice creation, updates, overdue balances, pending payments, and payment completion. These are emailed.",
   },
   PAYMENT: {
     label: "Payment notifications",
     description:
-      "Due reminders, overdue balances, and payments received. These stay in the notification centre.",
+      "Upcoming and due-today reminders, overdue balances, and full or partial payments received. These are emailed.",
   },
   CONTRACT: {
     label: "Contract notifications",
     description:
-      "Contracts that are expiring or have ended. These stay in the notification centre.",
+      "Contracts that are expiring soon or have ended. These are emailed.",
   },
   SYSTEM: {
     label: "System notifications",
     description:
-      "Account and administrative alerts stay in the notification centre. P&L project changes are emailed.",
+      "Account security alerts stay in the portal. Administrative record changes and P&L project updates can be emailed.",
   },
 }
