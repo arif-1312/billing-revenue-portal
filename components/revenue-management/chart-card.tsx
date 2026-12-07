@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download, Table2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { FyBadge } from "./fy-badge";
 import { downloadCsv } from "@/lib/revenue-metrics";
@@ -34,14 +35,14 @@ export function ChartCard({
   const [asTable, setAsTable] = useState(false);
 
   return (
-    <article className={`flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm transition-shadow hover:border-primary/30 sm:p-5 ${className ?? ""}`}>
+    <article className={cn("flex min-h-[20rem] w-full min-w-0 flex-col rounded-xl border border-border bg-card p-4 sm:p-5", className)}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-sm font-semibold tracking-tight text-slate-900">{title}</h3>
+            <h3 className="text-sm font-semibold tracking-tight text-foreground">{title}</h3>
             <FyBadge />
           </div>
-          {description ? <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p> : null}
+          {description ? <p className="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground">{description}</p> : <p className="mt-1 min-h-10" />}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {extra}
@@ -68,13 +69,13 @@ export function ChartCard({
         </div>
       </div>
       {loading ? (
-        <div className="h-56 animate-pulse rounded-md bg-[#f3f5f8] motion-reduce:animate-none" />
+        <div className="h-full min-h-56 animate-pulse rounded-md bg-secondary motion-reduce:animate-none" />
       ) : error ? (
         <p className="py-10 text-center text-sm text-[#C5363C]">{error}</p>
       ) : empty ? (
         <p className="py-10 text-center text-sm text-[#667085]">No data for this selection.</p>
       ) : asTable ? (
-          <div className="max-h-96 overflow-auto rounded-lg border border-slate-100">
+          <div className="max-h-56 overflow-auto rounded-lg border border-border">
           <table className="w-full min-w-[34rem] text-left text-sm">
             <thead className="sticky top-0 z-10 bg-[#f7f8fa]">
               <tr>
@@ -107,7 +108,7 @@ export function ChartCard({
           </table>
         </div>
       ) : (
-        children
+        <div className="min-h-0 flex-1">{children}</div>
       )}
     </article>
   );

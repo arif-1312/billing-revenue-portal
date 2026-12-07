@@ -51,12 +51,13 @@ export function deliveryOutcome(input: {
   result: "sent" | "temporary" | "permanent" | "deferred"
   now: Date
   error?: string | null
+  retryAfterMs?: number
 }) {
   if (input.result === "deferred") {
     return {
       status: "PENDING" as const,
       attemptCount: input.attemptCount,
-      nextAttemptAt: new Date(input.now.getTime() + DEFERRED_RETRY_MS),
+      nextAttemptAt: new Date(input.now.getTime() + (input.retryAfterMs ?? DEFERRED_RETRY_MS)),
       sentAt: null,
       lastError: input.error?.trim() || "Email service is not configured.",
       lastAttemptAt: null,

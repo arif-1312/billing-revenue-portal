@@ -92,8 +92,8 @@ export function SlicerFields({
             size="sm"
             aria-pressed={active === preset}
             className={cn(
-              "h-8 rounded-lg border-slate-200 bg-white px-3 text-xs text-slate-600 shadow-sm hover:bg-slate-50",
-              active === preset && "border-blue-200 bg-blue-50 font-semibold text-blue-700 hover:bg-blue-50",
+              "h-8 rounded-lg border-border bg-card px-3 text-xs text-muted-foreground hover:bg-secondary",
+              active === preset && "border-primary/40 bg-accent font-semibold text-accent-foreground hover:bg-accent",
             )}
             onClick={() => onPreset(preset)}
           >

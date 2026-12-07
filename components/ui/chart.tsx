@@ -49,24 +49,53 @@ function ChartContainer({
 }) {
   const uniqueId = React.useId()
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`
+  const frameRef = React.useRef<HTMLDivElement>(null)
+  const [size, setSize] = React.useState({ width: 0, height: 0 })
+
+  React.useLayoutEffect(() => {
+    const node = frameRef.current
+    if (!node) return
+    const measure = () => {
+      const box = node.getBoundingClientRect()
+      const width = Math.round(box.width)
+      const height = Math.round(box.height)
+      setSize((current) =>
+        current.width === width && current.height === height ? current : { width, height },
+      )
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const ready = size.width > 0 && size.height > 0
 
   return (
     <ChartContext.Provider value={{ config }}>
       <div
+        ref={frameRef}
         data-slot="chart"
         data-chart={chartId}
         className={cn(
-          "relative aspect-video w-full min-w-0 overflow-hidden text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
+          "relative aspect-video w-full min-w-0 overflow-hidden text-xs text-foreground [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-legend-item-text]:text-muted-foreground [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className
         )}
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <div className="absolute inset-0">
-          <RechartsPrimitive.ResponsiveContainer initialDimension={{ width: 320, height: 200 }} minWidth={0}>
-            {children}
-          </RechartsPrimitive.ResponsiveContainer>
-        </div>
+        {ready ? (
+          <div className="absolute inset-0">
+            <RechartsPrimitive.ResponsiveContainer
+              initialDimension={size}
+              minWidth={0}
+              width="100%"
+              height="100%"
+            >
+              {children}
+            </RechartsPrimitive.ResponsiveContainer>
+          </div>
+        ) : null}
       </div>
     </ChartContext.Provider>
   )

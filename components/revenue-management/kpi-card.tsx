@@ -191,20 +191,14 @@ export function KpiCard({
   return (
     <article
       className={cn(
-        "group relative flex min-h-[8.75rem] min-w-0 flex-col overflow-hidden rounded-2xl border px-4 py-3.5 transition-colors duration-200 hover:border-primary/40",
-        hero
-          ? "border-[var(--kpi-billing-border)] bg-[var(--kpi-billing-background)] text-white shadow-sm"
-          : "border-slate-200 bg-white shadow-sm",
+        "group relative flex h-full min-h-[8.75rem] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card px-4 py-3.5",
+        hero && "border-[var(--kpi-billing-border)] bg-[var(--kpi-billing-background)] text-white",
       )}
-      style={hero ? undefined : {
-        backgroundColor: colors.background,
-        borderColor: colors.border,
-        boxShadow: "0 1px 2px rgb(0 0 0 / 0.16)",
-      }}
+      style={hero ? undefined : { borderLeftWidth: 3, borderLeftColor: colors.accent }}
     >
       <button
         type="button"
-        className="absolute inset-0 z-0 cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400"
+        className="absolute inset-0 z-0 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1976D2]"
         aria-label={`View ${label} details`}
         onClick={openDetails}
       />
@@ -222,7 +216,7 @@ export function KpiCard({
             <MetricIcon className="size-[18px]" />
           </span>
           <div className="min-w-0">
-            <h2 className={cn("truncate text-xs font-medium leading-4", hero ? "text-slate-300" : "text-[var(--kpi-label)]")}>
+            <h2 className={cn("line-clamp-2 text-xs font-medium leading-4", hero ? "text-slate-300" : "text-[var(--kpi-label)]")}>
               {label}
             </h2>
             <div className="mt-1 flex h-5 items-center">

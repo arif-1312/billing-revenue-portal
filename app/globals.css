@@ -117,43 +117,43 @@
 
 .dark {
   color-scheme: dark;
-  --background: #080808;
-  --foreground: #F5F5F5;
-  --card: #1D1D1D;
-  --card-foreground: #F5F5F5;
-  --popover: #262626;
-  --popover-foreground: #F5F5F5;
-  --primary: #20B8E5;
-  --primary-foreground: #FFFFFF;
-  --secondary: #262626;
-  --secondary-foreground: #F5F5F5;
-  --muted: #262626;
-  --muted-foreground: #A3A3A3;
-  --accent: #12313A;
-  --accent-foreground: #B8F0FF;
-  --destructive: #EF4444;
-  --border: #303030;
-  --input: #101010;
-  --ring: #20B8E5;
-  --chart-1: #20B8E5;
-  --chart-2: #22C55E;
-  --chart-3: #F59E0B;
-  --chart-4: #EF4444;
-  --chart-5: #70D8F5;
-  --financial-billing: #20B8E5;
-  --financial-collected: #22C55E;
-  --financial-pending: #F59E0B;
-  --financial-overdue: #EF4444;
-  --kpi-billing-background: #1D1D1D;
-  --kpi-billing-border: #303030;
-  --kpi-value: #F5F5F5;
-  --kpi-label: #A3A3A3;
-  --fy-badge-background: #12313A;
-  --fy-badge-foreground: #8DE7FF;
-  --kpi-collected-background: #1D1D1D;
-  --kpi-receivables-background: #1D1D1D;
-  --kpi-not-due-background: #1D1D1D;
-  --kpi-overdue-background: #1D1D1D;
+  --background: #0E141B;
+  --foreground: #E7EEF5;
+  --card: #17212B;
+  --card-foreground: #E7EEF5;
+  --popover: #1C2833;
+  --popover-foreground: #E7EEF5;
+  --primary: #3CB4E5;
+  --primary-foreground: #062029;
+  --secondary: #213040;
+  --secondary-foreground: #E7EEF5;
+  --muted: #213040;
+  --muted-foreground: #B4C2D0;
+  --accent: #143544;
+  --accent-foreground: #C8F3FF;
+  --destructive: #F07171;
+  --border: #314556;
+  --input: #121A22;
+  --ring: #3CB4E5;
+  --chart-1: #3CB4E5;
+  --chart-2: #3DDC97;
+  --chart-3: #F5B942;
+  --chart-4: #F07171;
+  --chart-5: #8FD4F2;
+  --financial-billing: #3CB4E5;
+  --financial-collected: #3DDC97;
+  --financial-pending: #F5B942;
+  --financial-overdue: #F07171;
+  --kpi-billing-background: #17212B;
+  --kpi-billing-border: #314556;
+  --kpi-value: #E7EEF5;
+  --kpi-label: #B4C2D0;
+  --fy-badge-background: #143544;
+  --fy-badge-foreground: #C8F3FF;
+  --kpi-collected-background: #17212B;
+  --kpi-receivables-background: #17212B;
+  --kpi-not-due-background: #17212B;
+  --kpi-overdue-background: #17212B;
   --sidebar-logo-background: #202020;
   --sidebar-heading: #F5F5F5;
   --sidebar-brand-kicker: #A3A3A3;
@@ -183,18 +183,26 @@
   color: #F5F5F5;
 }
 
-.dark [class~="bg-white"], .dark [class*="bg-white/"] { background-color: var(--card) !important; }
-.dark [class~="bg-slate-50"], .dark [class~="bg-gray-50"], .dark [class*="bg-slate-50/"] { background-color: var(--secondary) !important; }
-.dark [class~="bg-slate-100"], .dark [class~="bg-gray-100"], .dark [class~="bg-slate-200"], .dark [class~="bg-gray-200"] { background-color: #303030 !important; }
+.dark [class~="bg-white"] { background-color: var(--card) !important; }
+.dark [class~="bg-slate-50"], .dark [class~="bg-gray-50"] { background-color: var(--background) !important; }
+.dark [class~="bg-slate-100"], .dark [class~="bg-gray-100"], .dark [class~="bg-slate-200"], .dark [class~="bg-gray-200"] { background-color: var(--secondary) !important; }
 .dark [class*="bg-[#F5F7FA]"], .dark [class*="bg-[#f5f7fb]"] { background-color: var(--background) !important; }
-.dark [class*="bg-[#F8FAFC]"], .dark [class*="bg-[#f7f8fa]"], .dark [class*="bg-[#f3f5f8]"] { background-color: var(--secondary) !important; }
-.dark [class*="bg-indigo-50"], .dark [class*="bg-blue-50"] { background-color: #12313A !important; }
-.dark [class*="bg-emerald-50"] { background-color: #1B2720 !important; }
-.dark [class*="bg-rose-50"] { background-color: #2B1D1D !important; }
-.dark [class*="bg-amber-50"] { background-color: #2B2418 !important; }
+.dark [class*="bg-[#F8FAFC]"], .dark [class*="bg-[#f7f8fa]"], .dark [class*="bg-[#f3f5f8]"],
+.dark [class*="bg-[#F4F8FC]"], .dark [class*="bg-[#E8F1FA]"] { background-color: var(--secondary) !important; }
+.dark [class*="bg-indigo-50"], .dark [class*="bg-blue-50"] { background-color: var(--accent) !important; }
+.dark [class*="bg-emerald-50"] { background-color: #163028 !important; }
+.dark [class*="bg-rose-50"], .dark [class*="bg-[#FDECEC]"] { background-color: #3A2224 !important; }
+.dark [class*="bg-amber-50"], .dark [class*="bg-[#FFF4DE]"] { background-color: #3A2E18 !important; }
+.dark [class*="bg-[#EAF3FF]"] { background-color: var(--accent) !important; }
+.dark [class*="hover:bg-slate-50"]:hover,
+.dark [class*="hover:bg-white"]:hover,
+.dark [class*="hover:bg-[#F8FAFC]"]:hover,
+.dark [class*="hover:bg-[#F1F4F8]"]:hover,
+.dark [class*="hover:bg-[#E8F1FA]"]:hover { background-color: var(--secondary) !important; }
 .dark [class*="border-slate-100"], .dark [class*="border-slate-200"], .dark [class*="divide-slate-100"],
 .dark [class*="border-[#E2E8F0]"], .dark [class*="border-[#e3e8ef]"], .dark [class*="border-[#e4e8ee]"],
-.dark [class*="border-[#f0f2f5]"], .dark [class*="border-[#F1F4F8]"] { border-color: var(--border) !important; }
+.dark [class*="border-[#DCE7F3]"], .dark [class*="border-[#f0f2f5]"], .dark [class*="border-[#F1F4F8]"],
+.dark [class*="divide-[#F1F4F8]"] { border-color: var(--border) !important; }
 .dark [class*="text-slate-950"], .dark [class*="text-slate-900"], .dark [class*="text-gray-900"], .dark [class*="text-[#1c2430]"], .dark [class*="text-[#263445]"], .dark [class*="text-[#1E293B]"] { color: var(--foreground) !important; }
 .dark [class*="text-slate-800"], .dark [class*="text-gray-800"], .dark [class*="text-[#334155]"] { color: #D4D4D4 !important; }
 .dark [class*="text-slate-700"], .dark [class*="text-gray-700"], .dark [class*="text-[#17365D]"] { color: #C7C7C7 !important; }
@@ -203,7 +211,8 @@
 .dark [class*="text-indigo-700"], .dark [class*="text-blue-700"] { color: #8DE7FF !important; }
 .dark [class*="text-emerald-700"] { color: #75E29A !important; }
 .dark [class*="text-rose-700"] { color: #FF8585 !important; }
-.dark [class*="text-amber-700"] { color: #FFC56B !important; }
+.dark [class*="text-amber-700"], .dark [class*="text-amber-900"], .dark [class*="text-amber-800"] { color: #FFC56B !important; }
+.dark [class*="border-amber-200"] { border-color: #6A5424 !important; }
 .dark [class*="text-[#1976D2]"], .dark [class*="text-[#155EA8]"] { color: var(--financial-billing) !important; }
 .dark [class*="text-[#15966A]"], .dark [class*="text-[#117653]"] { color: var(--financial-collected) !important; }
 .dark [class*="text-[#E69A23]"], .dark [class*="text-[#9B620D]"] { color: var(--financial-pending) !important; }

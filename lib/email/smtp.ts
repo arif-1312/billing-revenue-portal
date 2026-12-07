@@ -3,8 +3,29 @@ import tls from "node:tls"
 
 import type { SmtpConfig } from "./config"
 import { buildMimeMessage, escapeSmtpData, type OutboundMail } from "./mime"
+import { createSendScheduler } from "./send-scheduler"
 
 type SmtpSocket = net.Socket
+
+const SEND_INTERVAL_MS = 1100
+const SANDBOX_SEND_INTERVAL_MS = 10_500
+const RATE_LIMIT_COOLDOWN_MS = 30_000
+let rateLimitedUntil = 0
+const scheduleSend = createSendScheduler()
+
+export class SmtpAuthenticationError extends Error {
+  constructor() {
+    super("SMTP authentication failed. Check the email service credentials.")
+    this.name = "SmtpAuthenticationError"
+  }
+}
+
+export class SmtpRateLimitError extends Error {
+  constructor() {
+    super("SMTP provider rate limit reached. Delivery will be retried.")
+    this.name = "SmtpRateLimitError"
+  }
+}
 
 export function createSmtpSession(config: SmtpConfig) {
   let socket: SmtpSocket | null = null
@@ -30,9 +51,16 @@ export function createSmtpSession(config: SmtpConfig) {
           await command(nextSocket, "EHLO billing-portal", [250])
         }
 
-        await command(nextSocket, "AUTH LOGIN", [334])
-        await command(nextSocket, Buffer.from(config.user).toString("base64"), [334])
-        await command(nextSocket, Buffer.from(config.password).toString("base64"), [235])
+        try {
+          await command(nextSocket, "AUTH LOGIN", [334])
+          await command(nextSocket, Buffer.from(config.user).toString("base64"), [334])
+          await command(nextSocket, Buffer.from(config.password).toString("base64"), [235])
+        } catch (error) {
+          if (error instanceof Error && /SMTP command failed: 535\b/.test(error.message)) {
+            throw new SmtpAuthenticationError()
+          }
+          throw error
+        }
         socket = nextSocket
         return nextSocket
       } catch (error) {
@@ -51,21 +79,41 @@ export function createSmtpSession(config: SmtpConfig) {
 
   async function send(input: OutboundMail) {
     const sendTask = sendQueue.then(async () => {
-      const activeSocket = await connectAndAuthenticate()
+      if (Date.now() < rateLimitedUntil) throw new SmtpRateLimitError()
+      if (connectionError) throw connectionError
       const mime = buildMimeMessage({
         ...input,
         fromName: config.fromName,
         fromAddress: config.fromAddress,
       })
 
-      await command(activeSocket, `MAIL FROM:<${config.fromAddress}>`, [250])
-      for (const recipient of mime.recipients) {
-        await command(activeSocket, `RCPT TO:<${recipient}>`, [250, 251])
-      }
+      const interval = config.host.toLowerCase() === "sandbox.smtp.mailtrap.io"
+        ? SANDBOX_SEND_INTERVAL_MS
+        : SEND_INTERVAL_MS
+      return scheduleSend(interval, async () => {
+        if (Date.now() < rateLimitedUntil) throw new SmtpRateLimitError()
+        const activeSocket = await connectAndAuthenticate()
+        try {
+          await command(activeSocket, `MAIL FROM:<${config.fromAddress}>`, [250])
+          for (const recipient of mime.recipients) {
+            await command(activeSocket, `RCPT TO:<${recipient}>`, [250, 251])
+          }
 
-      await command(activeSocket, "DATA", [354])
-      activeSocket.write(`${escapeSmtpData(mime.message)}\r\n.\r\n`)
-      await expectCode(activeSocket, [250])
+          await command(activeSocket, "DATA", [354])
+          activeSocket.write(`${escapeSmtpData(mime.message)}\r\n.\r\n`)
+          await expectCode(activeSocket, [250])
+        } catch (error) {
+          // A rejected transaction leaves the SMTP session in an unknown state.
+          socket = null
+          activeSocket.destroy()
+          if (error instanceof Error && /SMTP command failed: 550\b[^\r\n]*too many emails per second/i.test(error.message)) {
+            rateLimitedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS
+            console.warn("SMTP provider rate limit reached; email delivery will retry shortly.")
+            throw new SmtpRateLimitError()
+          }
+          throw error
+        }
+      })
     })
 
     sendQueue = sendTask.catch(() => undefined)

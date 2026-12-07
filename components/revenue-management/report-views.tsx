@@ -12,7 +12,6 @@ import {
   ComposedChart,
   Legend,
   Line,
-  LineChart,
   Pie,
   PieChart,
   Tooltip,
@@ -60,17 +59,6 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const months = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
-
-const collectionEfficiencyConfig = {
-  efficiency: { label: "Monthly collection-to-billing ratio", color: "var(--financial-collected)" },
-} satisfies ChartConfig;
-
-const sliceColor: Record<string, string> = {
-  Collected: "var(--financial-collected)",
-  Pending: "var(--financial-pending)",
-  Outstanding: "var(--financial-pending)",
-  Overdue: "var(--financial-overdue)",
-};
 
 function displayPartyName(name?: string | null) {
   const value = name?.trim();
@@ -123,13 +111,10 @@ export function OverviewView({
   creditNotes,
   creditNoteRecords,
   creditNotesError,
-  partial,
   projected,
   dueForBilling,
   billingOverview,
   deltas,
-  slices,
-  collectionStatusTotal,
   monthly,
   recordRows,
   invoiceLines,
@@ -154,13 +139,10 @@ export function OverviewView({
   creditNotes: CreditNoteDashboardSummary | null;
   creditNoteRecords: DashboardKpiDetailRecord[];
   creditNotesError: boolean;
-  partial: number;
   projected: number;
   dueForBilling: number;
   billingOverview: BillingOverviewMetrics | null;
   deltas: Record<"planned" | "billed" | "billingDone" | "billingAchievement" | "creditNotes" | "netBilled" | "collected" | "outstanding" | "notYetDue" | "overdue" | "efficiency", Delta>;
-  slices: Array<{ name: string; value: number }>;
-  collectionStatusTotal: number;
   monthly: MonthPoint[];
   recordRows: RevenueRecord[];
   invoiceLines: BillingInvoiceLine[];
@@ -238,12 +220,6 @@ export function OverviewView({
     value: value.amount,
     invoices: value.invoices.size,
   }));
-  const openCollectionSlice = (name: string) => {
-    if (name === "Collected") onKpiClick("totalCollected");
-    else if (name === "Overdue") onKpiClick("overdueAmount");
-    else if (name === "Pending") onKpiClick("pendingCollection");
-    else onKpiClick("totalReceivables");
-  };
   const monthRows = monthly.map((point) => ({
     month: point.month,
     "Billed amount without GST": point.billing,
@@ -252,11 +228,6 @@ export function OverviewView({
       .filter((line) => line.month === point.month)
       .reduce((total, line) => total + line.notYetDueAmount + line.overdueAmount + line.undatedOutstanding, 0),
   }));
-  const companies = topParties(
-    groupByParty(recordRows, "companyName"),
-    "billed",
-    8,
-  );
   const customerUndated = new Map<string, number>();
   for (const record of recordRows) {
     const name = record.customerName?.trim() || "Unknown";
@@ -274,58 +245,6 @@ export function OverviewView({
     .filter((row) => row.pastDue > 0)
     .sort((left, right) => right.pastDue - left.pastDue)
     .slice(0, 10);
-  const companyRows = companies.map((row) => ({
-    Company: displayPartyName(row.name),
-    "Billed amount without GST": row.billed,
-    "Collected amount without GST": row.collected,
-  }));
-  const customerCompanies = new Map<string, Set<string>>();
-  const customerOverdueInvoiceIds = new Map<string, Set<string>>();
-  for (const record of recordRows) {
-    const customer = record.customerName?.trim() || "Unknown";
-    const company = record.companyName?.trim();
-    if (company && company !== "-") {
-      const names = customerCompanies.get(customer) ?? new Set<string>();
-      names.add(company);
-      customerCompanies.set(customer, names);
-    }
-  }
-  for (const line of invoiceLines) {
-    if (line.overdueAmount <= 0 || !line.invoiceNumber || line.invoiceNumber === "-") continue;
-    const customer = line.customerName?.trim() || "Unknown";
-    const invoiceIds = customerOverdueInvoiceIds.get(customer) ?? new Set<string>();
-    invoiceIds.add(line.invoiceIdentity || `${line.companyName}|${line.invoiceNumber}|${line.invoiceDate ?? ""}`);
-    customerOverdueInvoiceIds.set(customer, invoiceIds);
-  }
-  const customerRows = customers.map((row) => ({
-    Customer: displayPartyName(row.name),
-    Company: [...(customerCompanies.get(row.name) ?? [])].join(", ") || "Unassigned",
-    "Total outstanding": row.due,
-    "Overdue amount": row.pastDue,
-    "Overdue invoices": customerOverdueInvoiceIds.get(row.name)?.size ?? 0,
-  }));
-  const overdueCompanyRows = overdueCompanies.map((row) => ({
-    Company: displayPartyName(row.name),
-    "Overdue amount without GST": row.pastDue,
-  }));
-  const companyUndated = new Map<string, number>();
-  for (const record of recordRows) {
-    const name = record.companyName?.trim() || "Unknown";
-    companyUndated.set(name, (companyUndated.get(name) ?? 0) + toNumber(record.undatedOutstanding));
-  }
-  const outstandingCompanies = groupByParty(recordRows, "companyName")
-    .map((row) => ({
-      ...row,
-      due: row.due + row.pastDue + (companyUndated.get(row.name) ?? 0),
-    }))
-    .filter((row) => row.due > 0)
-    .sort((left, right) => right.due - left.due)
-    .slice(0, 10);
-  const outstandingCompanyRows = outstandingCompanies.map((row) => ({
-    Company: displayPartyName(row.name),
-    "Outstanding amount without GST": row.due,
-    "Overdue amount without GST": row.pastDue,
-  }));
   const todayDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
@@ -401,12 +320,12 @@ export function OverviewView({
   });
   const upcomingAmount = upcomingInvoices.reduce((total, invoice) => total + invoice.outstanding, 0);
   const agingBuckets = [
-    { label: "Not Due", amount: 0, invoices: 0, color: "#1976D2" },
-    { label: "0–15 Days", amount: 0, invoices: 0, color: "#D99520" },
-    { label: "16–30 Days", amount: 0, invoices: 0, color: "#E69A23" },
-    { label: "31–45 Days", amount: 0, invoices: 0, color: "#C66A1B" },
-    { label: "Above 45 Days", amount: 0, invoices: 0, color: "#DC4545" },
-    { label: "No Due Date", amount: 0, invoices: 0, color: "#94A3B8" },
+    { label: "Not Due", amount: 0, invoices: 0, color: "var(--financial-billing)" },
+    { label: "0–15 Days", amount: 0, invoices: 0, color: "var(--financial-pending)" },
+    { label: "16–30 Days", amount: 0, invoices: 0, color: "var(--financial-pending)" },
+    { label: "31–45 Days", amount: 0, invoices: 0, color: "var(--chart-3)" },
+    { label: "Above 45 Days", amount: 0, invoices: 0, color: "var(--financial-overdue)" },
+    { label: "No Due Date", amount: 0, invoices: 0, color: "var(--muted-foreground)" },
   ];
   const agingByLabel = new Map(agingBuckets.map((bucket) => [bucket.label, bucket]));
   for (const invoice of distinctInvoices) {
@@ -451,9 +370,9 @@ export function OverviewView({
     .sort((left, right) => right.amount - left.amount)
     .slice(0, 10);
   const collectionStatusRows = [
-    { name: "Collected", value: Math.max(collected, 0), color: "#15966A" },
-    { name: "Pending", value: Math.max(totalInvoiceOutstanding - overdueAmount, 0), color: "#E69A23" },
-    { name: "Overdue", value: overdueAmount, color: "#DC4545" },
+    { name: "Collected", value: Math.max(collected, 0), color: "var(--financial-collected)" },
+    { name: "Pending", value: Math.max(totalInvoiceOutstanding - overdueAmount, 0), color: "var(--financial-pending)" },
+    { name: "Overdue", value: overdueAmount, color: "var(--financial-overdue)" },
   ];
   const collectionChartTotal = collectionStatusRows.reduce((total, item) => total + item.value, 0);
   const companyCollectionRows = groupByParty(recordRows, "companyName").map((row) => {
@@ -461,9 +380,9 @@ export function OverviewView({
     return { name: displayPartyName(row.name), rawName: row.name, billed: row.billed, collected: row.collected, outstanding: due, efficiency: row.billed > 0 ? row.collected / row.billed * 100 : null };
   }).sort((left, right) => right.outstanding - left.outstanding).slice(0, 10);
   const formatCollectionDate = (value: string) => {
-    if (!value) return "â€”";
+    if (!value) return "—";
     const date = new Date(`${value}T00:00:00Z`);
-    if (Number.isNaN(date.getTime())) return "â€”";
+    if (Number.isNaN(date.getTime())) return "—";
     return new Intl.DateTimeFormat("en-IN", {
       timeZone: "Asia/Kolkata",
       day: "2-digit",
@@ -496,10 +415,6 @@ export function OverviewView({
       : left.dueDate.localeCompare(right.dueDate));
   const followUpPageCount = Math.max(1, Math.ceil(filteredFollowUps.length / 8));
   const displayedFollowUps = filteredFollowUps.slice((Math.min(followUpPage, followUpPageCount) - 1) * 8, Math.min(followUpPage, followUpPageCount) * 8);
-  const monthlyEfficiency = monthly.map((point) => ({
-    month: point.month,
-    efficiency: point.billing > 0 ? Number(((point.payment / point.billing) * 100).toFixed(2)) : null,
-  }));
   const ledgerByInvoice = new Map<string, {
     identity: string;
     customerName: string;
@@ -550,15 +465,15 @@ export function OverviewView({
 
   return (
     <div className="space-y-3">
-      <section hidden={mode === "collection"} aria-labelledby="billing-overview-heading" className="space-y-2">
+      {mode !== "collection" ? <section aria-labelledby="billing-overview-heading" className="space-y-2">
         <h2
           id="billing-overview-heading"
-          className="border-l-2 border-[#1976D2] pl-2 text-xs font-semibold tracking-wide text-[#1976D2]"
+          className="text-sm font-semibold text-slate-900"
         >
-          BILLING OVERVIEW
+          Billing overview
         </h2>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {/* Planned Billing - Blue */}
           <KpiCard
             label="Planned Billing (without GST)"
@@ -625,20 +540,19 @@ export function OverviewView({
 
 
         </div>
-      </section>
+      </section> : null}
 
-      <section
-        hidden={mode === "billing"}
+      {mode !== "billing" ? <section
         aria-labelledby="collection-overview-heading"
         className="space-y-2"
       >
         <h2
           id="collection-overview-heading"
-          className="border-l-2 border-[#15966A] pl-2 text-xs font-semibold tracking-wide text-[#15966A]"
+          className="text-sm font-semibold text-slate-900"
         >
-          COLLECTION OVERVIEW
+          Collection overview
         </h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <KpiCard
             label="Total Collected (without GST)"
             detailKey="totalCollected"
@@ -660,7 +574,7 @@ export function OverviewView({
             deltaTone={deltas.outstanding.tone}
           />
           <KpiCard
-            label="Outstanding Amount (without GST)"
+            label="Not yet due (without GST)"
             detailKey="notYetDue"
             onOpenDetails={onKpiClick}
             value={notYetDue}
@@ -704,9 +618,9 @@ export function OverviewView({
             deltaTone="bad"
           />
         </div>
-      </section>
+      </section> : null}
 
-      <div hidden={mode === "collection"} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {mode === "billing" ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <SecondaryStat
           label="Total revenue projected without GST"
           value={projected}
@@ -717,26 +631,26 @@ export function OverviewView({
           value={dueForBilling}
           hint="Cycles that do not yet have an invoice number."
         />
-      </div>
+      </div> : null}
 
-      <section hidden={mode === "billing"} className="space-y-3">
+      {mode === "collection" ? <section className="space-y-3">
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
           <ChartCard title="Receivables Aging Analysis" description="Outstanding invoice balances by age. Percentages use total outstanding invoice balances, including a separate no-due-date bucket." filename="receivables-aging-analysis.csv" rows={agingBuckets.map((bucket) => ({ Bucket: bucket.label, Invoices: bucket.invoices, "Outstanding without GST": bucket.amount, "Share of outstanding %": totalInvoiceOutstanding > 0 ? Number((bucket.amount / totalInvoiceOutstanding * 100).toFixed(2)) : 0 }))} loading={loading} error={error} empty={distinctInvoices.length === 0}>
             <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
-              <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
+              <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
                 <BarChart data={agingBuckets} layout="vertical" margin={{ left: 4, right: 12 }} onClick={(state) => { if (state?.activeLabel) { setSelectedAgingBucket(String(state.activeLabel)); setActiveCollectionDetail("aging"); } }} style={{ cursor: "pointer" }}>
                   <CartesianGrid horizontal={false} stroke="var(--border)" /><XAxis type="number" tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} /><YAxis type="category" dataKey="label" width={100} tickLine={false} axisLine={false} tick={axisTick} /><Tooltip formatter={(value, name, item) => name === "amount" ? [formatInr(Number(value)), `${item.payload.invoices} invoices`] : value} contentStyle={tooltipStyle} /><Bar dataKey="amount" name="Outstanding without GST" radius={[0, 3, 3, 0]} maxBarSize={22} isAnimationActive={false}>{agingBuckets.map((bucket) => <Cell key={bucket.label} fill={bucket.color} cursor="pointer" onClick={() => { setSelectedAgingBucket(bucket.label); setActiveCollectionDetail("aging"); }} />)}</Bar>
                 </BarChart>
               </ChartContainer>
               <div className="space-y-2">
-                {agingBuckets.map((bucket) => <button type="button" key={bucket.label} onClick={() => { setSelectedAgingBucket(bucket.label); setActiveCollectionDetail("aging"); }} className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md px-1 py-0.5 text-left hover:bg-[#F8FAFC]" title={`${bucket.label}: ${formatInr(bucket.amount)}, ${bucket.invoices} invoices`}><span className="flex min-w-0 items-center gap-1.5 text-[10px] text-[#64748B]"><span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: bucket.color }} /><span className="truncate">{bucket.label}</span></span><span className="shrink-0 text-right"><span className="block font-mono text-[10px] font-medium tabular-nums text-[#17365D]">{formatInr(bucket.amount, true)}</span><span className="text-[9px] text-[#64748B]">{totalInvoiceOutstanding > 0 ? formatPercent(bucket.amount / totalInvoiceOutstanding * 100) : "0.00%"} Â· {bucket.invoices}</span></span></button>)}
+                {agingBuckets.map((bucket) => <button type="button" key={bucket.label} onClick={() => { setSelectedAgingBucket(bucket.label); setActiveCollectionDetail("aging"); }} className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md px-1 py-0.5 text-left hover:bg-[#F8FAFC]" title={`${bucket.label}: ${formatInr(bucket.amount)}, ${bucket.invoices} invoices`}><span className="flex min-w-0 items-center gap-1.5 text-[10px] text-[#64748B]"><span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: bucket.color }} /><span className="truncate">{bucket.label}</span></span><span className="shrink-0 text-right"><span className="block font-mono text-[10px] font-medium tabular-nums text-[#17365D]">{formatInr(bucket.amount, true)}</span><span className="text-[9px] text-[#64748B]">{totalInvoiceOutstanding > 0 ? formatPercent(bucket.amount / totalInvoiceOutstanding * 100) : "0.00%"} · {bucket.invoices}</span></span></button>)}
               </div>
             </div>
           </ChartCard>
 
           <ChartCard title="Collection Status Distribution" description="Collected, pending and overdue values use the current dashboard selection. Pending and overdue are mutually exclusive outstanding balances." filename="collection-status-distribution.csv" rows={collectionStatusRows.map((row) => ({ Status: row.name, Amount: row.value, "Share %": collectionChartTotal > 0 ? Number((row.value / collectionChartTotal * 100).toFixed(2)) : 0 }))} loading={loading} error={error} empty={collectionChartTotal === 0}>
             <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
-              <div className="relative mx-auto h-60 w-full max-w-[22rem]">
+              <div className="relative mx-auto h-56 w-full max-w-[22rem]">
                 <ChartContainer config={chartConfig} className="h-full w-full">
                   <PieChart><Pie data={collectionStatusRows} dataKey="value" nameKey="name" innerRadius={66} outerRadius={94} paddingAngle={2} stroke="var(--card)" strokeWidth={2} isAnimationActive={false} onClick={(item) => { if (item.name === "Collected") onKpiClick("totalCollected"); else if (item.name === "Pending") onKpiClick("pendingCollection"); else setActiveCollectionDetail("overdue"); }} style={{ cursor: "pointer" }}>{collectionStatusRows.map((row) => <Cell key={row.name} fill={row.color} />)}</Pie><Tooltip formatter={(value, name) => [`${formatInr(Number(value))} (${collectionChartTotal > 0 ? formatPercent(Number(value) / collectionChartTotal * 100) : "0.00%"})`, name]} contentStyle={tooltipStyle} /></PieChart>
                 </ChartContainer>
@@ -749,50 +663,50 @@ export function OverviewView({
 
         {activeCollectionDetail ? (
           <div id="collection-priority-details" className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3"><div className="min-w-0"><h3 className="truncate text-sm font-semibold text-[#17365D]">{activeCollectionDetail === "overdue" ? "Overdue invoice details" : activeCollectionDetail === "aging" ? `${selectedAgingBucket ?? "Aging"} invoice details` : "Upcoming collection details"}</h3><p className="mt-0.5 text-xs text-[#64748B]">{formatCount(selectedCollectionInvoices.length)} distinct invoices Â· dashboard filters applied</p></div><button type="button" onClick={() => setActiveCollectionDetail(null)} className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#64748B] hover:bg-[#F1F4F8] hover:text-[#17365D]">Close</button></div>
-            {selectedCollectionInvoices.length ? <div className="max-h-72 overflow-auto"><table className="w-full min-w-[720px] border-collapse text-left text-xs"><thead className="sticky top-0 bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-4 py-2.5 font-semibold">Invoice</th><th className="px-4 py-2.5 font-semibold">Customer</th><th className="px-4 py-2.5 font-semibold">Company</th><th className="px-4 py-2.5 font-semibold">Due date</th><th className="px-4 py-2.5 text-right font-semibold">Outstanding</th></tr></thead><tbody className="divide-y divide-[#F1F4F8]">{selectedCollectionInvoices.map((invoice) => <tr key={invoice.identity} className="text-[#17365D]"><td className="whitespace-nowrap px-4 py-2.5 font-medium">{invoice.invoiceNumber}</td><td className="max-w-52 truncate px-4 py-2.5" title={invoice.customerName}>{invoice.customerName}</td><td className="max-w-52 truncate px-4 py-2.5" title={invoice.companyName}>{invoice.companyName}</td><td className="whitespace-nowrap px-4 py-2.5">{formatCollectionDate(invoice.dueDate)}{invoice.dueDate ? <span className="text-[#64748B]"> Â· {invoice.dueDate < todayDate ? `${Math.floor((todayTimestamp - Date.parse(`${invoice.dueDate}T00:00:00Z`)) / 86_400_000)} days overdue` : `${Math.floor((Date.parse(`${invoice.dueDate}T00:00:00Z`) - todayTimestamp) / 86_400_000)} days`}</span> : null}</td><td className="whitespace-nowrap px-4 py-2.5 text-right font-mono tabular-nums">{formatInr(invoice.outstanding)}</td></tr>)}</tbody></table></div> : <p className="px-4 py-8 text-center text-sm text-[#64748B]">No matching invoices for the current dashboard filters.</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3"><div className="min-w-0"><h3 className="truncate text-sm font-semibold text-[#17365D]">{activeCollectionDetail === "overdue" ? "Overdue invoice details" : activeCollectionDetail === "aging" ? `${selectedAgingBucket ?? "Aging"} invoice details` : "Upcoming collection details"}</h3><p className="mt-0.5 text-xs text-[#64748B]">{formatCount(selectedCollectionInvoices.length)} distinct invoices · dashboard filters applied</p></div><button type="button" onClick={() => setActiveCollectionDetail(null)} className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#64748B] hover:bg-[#F1F4F8] hover:text-[#17365D]">Close</button></div>
+            {selectedCollectionInvoices.length ? <div className="max-h-56 overflow-auto"><table className="w-full min-w-[720px] border-collapse text-left text-xs"><thead className="sticky top-0 bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-4 py-2.5 font-semibold">Invoice</th><th className="px-4 py-2.5 font-semibold">Customer</th><th className="px-4 py-2.5 font-semibold">Company</th><th className="px-4 py-2.5 font-semibold">Due date</th><th className="px-4 py-2.5 text-right font-semibold">Outstanding</th></tr></thead><tbody className="divide-y divide-[#F1F4F8]">{selectedCollectionInvoices.map((invoice) => <tr key={invoice.identity} className="text-[#17365D]"><td className="whitespace-nowrap px-4 py-2.5 font-medium">{invoice.invoiceNumber}</td><td className="max-w-52 truncate px-4 py-2.5" title={invoice.customerName}>{invoice.customerName}</td><td className="max-w-52 truncate px-4 py-2.5" title={invoice.companyName}>{invoice.companyName}</td><td className="whitespace-nowrap px-4 py-2.5">{formatCollectionDate(invoice.dueDate)}{invoice.dueDate ? <span className="text-[#64748B]"> · {invoice.dueDate < todayDate ? `${Math.floor((todayTimestamp - Date.parse(`${invoice.dueDate}T00:00:00Z`)) / 86_400_000)} days overdue` : `${Math.floor((Date.parse(`${invoice.dueDate}T00:00:00Z`) - todayTimestamp) / 86_400_000)} days`}</span> : null}</td><td className="whitespace-nowrap px-4 py-2.5 text-right font-mono tabular-nums">{formatInr(invoice.outstanding)}</td></tr>)}</tbody></table></div> : <p className="px-4 py-8 text-center text-sm text-[#64748B]">No matching invoices for the current dashboard filters.</p>}
           </div>
         ) : null}
 
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
           <ChartCard title="Top 10 Outstanding Customers" description="Customer balances after partial payments. Click a row to open its outstanding invoice details." filename="top-outstanding-customers.csv" rows={topOutstandingCustomers.map((customer) => ({ Customer: customer.name, Company: customer.company, "Total outstanding": customer.amount, Overdue: customer.overdue, "Unpaid invoices": customer.invoices, "Oldest overdue days": customer.oldestOverdueDays }))} loading={loading} error={error} empty={topOutstandingCustomers.length === 0} className="h-full">
-            <div className="max-h-80 overflow-auto"><table className="w-full min-w-[660px] border-collapse text-left text-xs"><thead className="sticky top-0 bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-3 py-2.5 font-semibold">Customer</th><th className="px-3 py-2.5 font-semibold">Company</th><th className="px-3 py-2.5 text-right font-semibold">Outstanding</th><th className="px-3 py-2.5 text-right font-semibold">Overdue</th><th className="px-3 py-2.5 text-right font-semibold">Invoices</th><th className="px-3 py-2.5 text-right font-semibold">Oldest</th></tr></thead><tbody className="divide-y divide-[#F1F4F8]">{topOutstandingCustomers.map((customer) => <tr key={customer.name} className="text-[#17365D]"><td className="px-3 py-2.5"><button type="button" onClick={() => { onCrossFilter({ kind: "customer", value: customer.name }); onKpiClick("totalReceivables"); }} className="max-w-40 truncate text-left font-medium hover:text-[#1976D2]" title={customer.name}>{customer.name}</button></td><td className="max-w-40 truncate px-3 py-2.5" title={customer.company}>{customer.company}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">{formatInr(customer.amount, true)}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-[#DC4545]">{formatInr(customer.overdue, true)}</td><td className="px-3 py-2.5 text-right tabular-nums">{customer.invoices}</td><td className="px-3 py-2.5 text-right tabular-nums">{customer.oldestOverdueDays}d</td></tr>)}</tbody></table></div>
+            <div className="max-h-56 overflow-auto"><table className="w-full min-w-[660px] border-collapse text-left text-xs"><thead className="sticky top-0 bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-3 py-2.5 font-semibold">Customer</th><th className="px-3 py-2.5 font-semibold">Company</th><th className="px-3 py-2.5 text-right font-semibold">Outstanding</th><th className="px-3 py-2.5 text-right font-semibold">Overdue</th><th className="px-3 py-2.5 text-right font-semibold">Invoices</th><th className="px-3 py-2.5 text-right font-semibold">Oldest</th></tr></thead><tbody className="divide-y divide-[#F1F4F8]">{topOutstandingCustomers.map((customer) => <tr key={customer.name} className="text-[#17365D]"><td className="px-3 py-2.5"><button type="button" onClick={() => { onCrossFilter({ kind: "customer", value: customer.name }); onKpiClick("totalReceivables"); }} className="max-w-40 truncate text-left font-medium hover:text-[#1976D2]" title={customer.name}>{customer.name}</button></td><td className="max-w-40 truncate px-3 py-2.5" title={customer.company}>{customer.company}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">{formatInr(customer.amount, true)}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-[#DC4545]">{formatInr(customer.overdue, true)}</td><td className="px-3 py-2.5 text-right tabular-nums">{customer.invoices}</td><td className="px-3 py-2.5 text-right tabular-nums">{customer.oldestOverdueDays}d</td></tr>)}</tbody></table></div>
           </ChartCard>
 
           <div className="flex h-full flex-col">
             <ChartCard title="Collection Follow-up & Upcoming Payments" description="Filtered open invoices sorted by due date, outstanding balance, or overdue age." filename="collection-follow-ups.csv" rows={filteredFollowUps.map((invoice) => ({ Customer: invoice.customerName, Company: invoice.companyName, Invoice: invoice.invoiceNumber, "Due date": invoice.dueDate, "Days overdue": invoice.dueDate && invoice.dueDate < todayDate ? Math.floor((todayTimestamp - Date.parse(`${invoice.dueDate}T00:00:00Z`)) / 86_400_000) : 0, Outstanding: invoice.outstanding, "Payment status": invoice.paymentStatus }))} loading={loading} error={error} className="flex-1">
               <div className="flex flex-wrap items-center gap-2 pb-2"><div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5"><button type="button" onClick={() => { setFollowUpMode("overdue"); setFollowUpPage(1); setShowAllFollowUps(false); }} className={`rounded-md px-2.5 py-1 text-[10px] font-medium ${followUpMode === "overdue" ? "bg-white text-[#DC4545] shadow-sm" : "text-[#64748B]"}`}>Overdue</button><button type="button" onClick={() => { setFollowUpMode("upcoming"); setFollowUpPage(1); setShowAllFollowUps(false); }} className={`rounded-md px-2.5 py-1 text-[10px] font-medium ${followUpMode === "upcoming" ? "bg-white text-[#1976D2] shadow-sm" : "text-[#64748B]"}`}>Upcoming</button></div><input aria-label="Search collection follow-ups" value={followUpQuery} onChange={(event) => { setFollowUpQuery(event.target.value); setFollowUpPage(1); }} placeholder="Search customer or invoice" className="h-8 min-w-36 flex-1 rounded-md border border-[#E2E8F0] px-2 text-xs outline-none focus:ring-2 focus:ring-[#1976D2]/30" /><select aria-label="Sort follow-ups" value={followUpSort} onChange={(event) => setFollowUpSort(event.target.value as "dueDate" | "outstanding" | "age")} className="h-8 rounded-md border border-[#E2E8F0] bg-white px-2 text-xs text-[#64748B]"><option value="dueDate">Sort: due date</option><option value="outstanding">Sort: amount</option><option value="age">Sort: age</option></select><button type="button" onClick={() => downloadCsv("collection-follow-ups.csv", filteredFollowUps.map((invoice) => ({ Customer: invoice.customerName, Company: invoice.companyName, Invoice: invoice.invoiceNumber, "Due date": invoice.dueDate, Outstanding: invoice.outstanding, "Payment status": invoice.paymentStatus })))} className="h-8 rounded-md border border-[#E2E8F0] px-2.5 text-xs font-medium text-[#17365D] hover:bg-[#F8FAFC]">Export</button></div>
-              <div className="overflow-x-auto"><table className="w-full min-w-[560px] border-collapse text-left text-[11px]"><thead className="bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-2 py-2 font-semibold">Customer Â· Invoice</th><th className="px-2 py-2 font-semibold">Due</th><th className="px-2 py-2 text-right font-semibold">Outstanding</th><th className="px-2 py-2 font-semibold">Status</th></tr></thead><tbody className="divide-y divide-[#F1F4F8]">{displayedFollowUps.length === 0 ? <tr><td colSpan={4} className="px-3 py-8 text-center text-xs text-[#64748B]">No invoices match this tab and the current filters.</td></tr> : displayedFollowUps.map((invoice) => { const overdueRow = invoice.dueDate < todayDate; const dueToday = invoice.dueDate === todayDate; const partialRow = invoice.paymentStatus === "Partially paid"; const statusLabel = overdueRow ? `Overdue${partialRow ? " Â· Partially paid" : ""}` : dueToday ? `Due today${partialRow ? " Â· Partially paid" : ""}` : partialRow ? "Partially paid" : "Upcoming"; return <tr key={invoice.identity} className="text-[#17365D]"><td className="px-2 py-2"><button type="button" onClick={() => { onCrossFilter({ kind: "customer", value: invoice.customerName }); onKpiClick("totalReceivables"); }} className="block max-w-52 truncate text-left font-medium hover:text-[#1976D2]" title={`${invoice.customerName} Â· ${invoice.invoiceNumber}`}>{invoice.customerName}</button><span className="block truncate text-[10px] text-[#64748B]">{invoice.invoiceNumber}</span></td><td className="whitespace-nowrap px-2 py-2">{formatCollectionDate(invoice.dueDate)} <span className="text-[#64748B]">{dueToday ? "Â· Due today" : overdueRow ? `Â· ${Math.floor((todayTimestamp - Date.parse(`${invoice.dueDate}T00:00:00Z`)) / 86_400_000)}d overdue` : ""}</span></td><td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">{formatInr(invoice.outstanding, true)}</td><td className="px-2 py-2"><span className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium ${overdueRow ? "bg-[#FDECEC] text-[#DC4545]" : dueToday ? "bg-[#FFF4DE] text-[#B7791F]" : "bg-[#EAF3FF] text-[#1976D2]"}`}>{statusLabel}</span></td></tr>; })}</tbody></table></div>
+              <div className="max-h-56 overflow-auto"><table className="w-full min-w-[560px] border-collapse text-left text-[11px]"><thead className="bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-2 py-2 font-semibold">Customer · Invoice</th><th className="px-2 py-2 font-semibold">Due</th><th className="px-2 py-2 text-right font-semibold">Outstanding</th><th className="px-2 py-2 font-semibold">Status</th></tr></thead><tbody className="divide-y divide-[#F1F4F8]">{displayedFollowUps.length === 0 ? <tr><td colSpan={4} className="px-3 py-8 text-center text-xs text-[#64748B]">No invoices match this tab and the current filters.</td></tr> : displayedFollowUps.map((invoice) => { const overdueRow = invoice.dueDate < todayDate; const dueToday = invoice.dueDate === todayDate; const partialRow = invoice.paymentStatus === "Partially paid"; const statusLabel = overdueRow ? `Overdue${partialRow ? " · Partially paid" : ""}` : dueToday ? `Due today${partialRow ? " · Partially paid" : ""}` : partialRow ? "Partially paid" : "Upcoming"; return <tr key={invoice.identity} className="text-[#17365D]"><td className="px-2 py-2"><button type="button" onClick={() => { onCrossFilter({ kind: "customer", value: invoice.customerName }); onKpiClick("totalReceivables"); }} className="block max-w-52 truncate text-left font-medium hover:text-[#1976D2]" title={`${invoice.customerName} · ${invoice.invoiceNumber}`}>{invoice.customerName}</button><span className="block truncate text-[10px] text-[#64748B]">{invoice.invoiceNumber}</span></td><td className="whitespace-nowrap px-2 py-2">{formatCollectionDate(invoice.dueDate)} <span className="text-[#64748B]">{dueToday ? "· Due today" : overdueRow ? `· ${Math.floor((todayTimestamp - Date.parse(`${invoice.dueDate}T00:00:00Z`)) / 86_400_000)}d overdue` : ""}</span></td><td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">{formatInr(invoice.outstanding, true)}</td><td className="px-2 py-2"><span className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium ${overdueRow ? "bg-[#FDECEC] text-[#DC4545]" : dueToday ? "bg-[#FFF4DE] text-[#B7791F]" : "bg-[#EAF3FF] text-[#1976D2]"}`}>{statusLabel}</span></td></tr>; })}</tbody></table></div>
               <div className="mt-2 flex items-center justify-between border-t border-[#F1F4F8] pt-2"><button type="button" onClick={() => setShowAllFollowUps((value) => !value)} className="text-[10px] font-medium text-[#1976D2]">{showAllFollowUps ? "Show less" : `View all (${filteredFollowUps.length})`}</button>{!showAllFollowUps ? <div className="flex items-center gap-2 text-[10px] text-[#64748B]"><button type="button" disabled={followUpPage <= 1} onClick={() => setFollowUpPage((page) => Math.max(1, page - 1))} className="disabled:opacity-40">Previous</button><span>{Math.min(followUpPage, followUpPageCount)} / {followUpPageCount}</span><button type="button" disabled={followUpPage >= followUpPageCount} onClick={() => setFollowUpPage((page) => Math.min(followUpPageCount, page + 1))} className="disabled:opacity-40">Next</button></div> : null}</div>
             </ChartCard>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
           <ChartCard title="Monthly Collection Trend" description="Billed, collected, and outstanding amounts in the selected period. Select a month to filter the dashboard." filename="monthly-collection-trend.csv" rows={monthRows.map((row) => ({ Month: row.month, Billed: row["Billed amount without GST"], Collected: row["Collected amount without GST"], Outstanding: row["Outstanding amount without GST"] }))} loading={loading} error={error} empty={monthRows.every((row) => row["Billed amount without GST"] === 0 && row["Collected amount without GST"] === 0 && row["Outstanding amount without GST"] === 0)}>
-            <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full"><ComposedChart data={monthRows} onClick={(state) => { if (state?.activeLabel) onMonth(String(state.activeLabel)); }} style={{ cursor: "pointer" }}><CartesianGrid vertical={false} stroke="var(--border)" /><XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} /><YAxis tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} width={72} /><Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} /><Legend /><Bar dataKey="Billed amount without GST" name="Billed" fill="#1976D2" radius={[2, 2, 0, 0]} maxBarSize={16} isAnimationActive={false} /><Bar dataKey="Collected amount without GST" name="Collected" fill="#15966A" radius={[2, 2, 0, 0]} maxBarSize={16} isAnimationActive={false} /><Line dataKey="Outstanding amount without GST" name="Outstanding" stroke="#E69A23" strokeWidth={2} dot={false} isAnimationActive={false} /></ComposedChart></ChartContainer>
+            <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full"><ComposedChart data={monthRows} onClick={(state) => { if (state?.activeLabel) onMonth(String(state.activeLabel)); }} style={{ cursor: "pointer" }}><CartesianGrid vertical={false} stroke="var(--border)" /><XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} /><YAxis tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} width={72} /><Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} /><Legend /><Bar dataKey="Billed amount without GST" name="Billed" fill="var(--financial-billing)" radius={[2, 2, 0, 0]} maxBarSize={16} isAnimationActive={false} /><Bar dataKey="Collected amount without GST" name="Collected" fill="var(--financial-collected)" radius={[2, 2, 0, 0]} maxBarSize={16} isAnimationActive={false} /><Line dataKey="Outstanding amount without GST" name="Outstanding" stroke="var(--financial-pending)" strokeWidth={2} dot={false} isAnimationActive={false} /></ComposedChart></ChartContainer>
           </ChartCard>
           <ChartCard title="Collection by Company" description="Company collection totals and outstanding exposure from the current dashboard selection." filename="collection-by-company.csv" rows={companyCollectionRows.map((row) => ({ Company: row.name, Billed: row.billed, Collected: row.collected, Outstanding: row.outstanding, "Collection %": row.efficiency == null ? "N/A" : Number(row.efficiency.toFixed(2)) }))} loading={loading} error={error} empty={companyCollectionRows.length === 0}>
-            <div className="max-h-60 overflow-auto"><table className="w-full min-w-[480px] border-collapse text-left text-xs"><thead className="sticky top-0 bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-3 py-2.5 font-semibold">Company</th><th className="px-3 py-2.5 text-right font-semibold">Billed</th><th className="px-3 py-2.5 text-right font-semibold">Collected</th><th className="px-3 py-2.5 text-right font-semibold">Outstanding</th><th className="px-3 py-2.5 text-right font-semibold">Collection</th></tr></thead><tbody className="divide-y divide-[#F1F4F8]">{companyCollectionRows.map((row) => <tr key={row.name}><td className="px-3 py-2.5"><button type="button" onClick={() => { onCrossFilter({ kind: "company", value: row.rawName }); onKpiClick("totalReceivables"); }} className="max-w-40 truncate text-left font-medium text-[#17365D] hover:text-[#1976D2]" title={row.name}>{row.name}</button></td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">{formatInr(row.billed, true)}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-[#15966A]">{formatInr(row.collected, true)}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">{formatInr(row.outstanding, true)}</td><td className="px-3 py-2.5 text-right tabular-nums">{row.efficiency == null ? "N/A" : formatPercent(row.efficiency)}</td></tr>)}</tbody></table></div>
+            <div className="max-h-56 overflow-auto"><table className="w-full min-w-[480px] border-collapse text-left text-xs"><thead className="sticky top-0 bg-[#F8FAFC] text-[10px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-3 py-2.5 font-semibold">Company</th><th className="px-3 py-2.5 text-right font-semibold">Billed</th><th className="px-3 py-2.5 text-right font-semibold">Collected</th><th className="px-3 py-2.5 text-right font-semibold">Outstanding</th><th className="px-3 py-2.5 text-right font-semibold">Collection</th></tr></thead><tbody className="divide-y divide-[#F1F4F8]">{companyCollectionRows.map((row) => <tr key={row.name}><td className="px-3 py-2.5"><button type="button" onClick={() => { onCrossFilter({ kind: "company", value: row.rawName }); onKpiClick("totalReceivables"); }} className="max-w-40 truncate text-left font-medium text-[#17365D] hover:text-[#1976D2]" title={row.name}>{row.name}</button></td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">{formatInr(row.billed, true)}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-[#15966A]">{formatInr(row.collected, true)}</td><td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">{formatInr(row.outstanding, true)}</td><td className="px-3 py-2.5 text-right tabular-nums">{row.efficiency == null ? "N/A" : formatPercent(row.efficiency)}</td></tr>)}</tbody></table></div>
           </ChartCard>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[
             { label: "Highest overdue customer", value: topOverdueCustomer?.name ?? "None", detail: topOverdueCustomer ? formatInr(topOverdueCustomer.amount) : "No overdue balance", tone: "text-[#DC4545]" },
-            { label: "Total overdue exposure", value: formatInr(overdueAmount, true), detail: `${formatCount(overdueInvoices.length)} invoices Â· ${formatCount(overdueCustomers.size)} customers`, tone: "text-[#DC4545]" },
+            { label: "Total overdue exposure", value: formatInr(overdueAmount, true), detail: `${formatCount(overdueInvoices.length)} invoices · ${formatCount(overdueCustomers.size)} customers`, tone: "text-[#DC4545]" },
             { label: "Multiple overdue invoices", value: formatCount([...overdueCustomers.values()].filter((customer) => customer.invoiceCount > 1).length), detail: "Customers with more than one overdue invoice", tone: "text-[#E69A23]" },
             { label: "Highest aging category", value: [...agingBuckets].filter((bucket) => bucket.label !== "Not Due" && bucket.label !== "No Due Date" && bucket.amount > 0).sort((left, right) => right.amount - left.amount)[0]?.label ?? "None", detail: "Largest dated overdue balance bucket", tone: "text-[#DC4545]" },
             { label: "Upcoming collections", value: formatInr(upcomingAmount, true), detail: `${formatCount(upcomingInvoices.length)} invoices due within 30 days`, tone: "text-[#1976D2]" },
             { label: "Highest outstanding company", value: companyCollectionRows[0]?.name ?? "None", detail: companyCollectionRows[0] ? formatInr(companyCollectionRows[0].outstanding) : "No outstanding balance", tone: "text-[#17365D]" },
-          ].map((insight) => <article key={insight.label} className="min-w-0 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.035)]"><p className="text-[10px] font-medium text-[#64748B]">{insight.label}</p><p className={`mt-1 truncate text-sm font-semibold ${insight.tone}`} title={insight.value}>{insight.value}</p><p className="mt-1 truncate text-[10px] text-[#64748B]" title={insight.detail}>{insight.detail}</p></article>)}
+          ].map((insight) => <article key={insight.label} className="flex h-full min-h-24 min-w-0 flex-col rounded-xl border border-border bg-card px-3.5 py-3"><p className="text-[10px] font-medium text-[#64748B]">{insight.label}</p><p className={`mt-1 truncate text-sm font-semibold ${insight.tone}`} title={insight.value}>{insight.value}</p><p className="mt-1 truncate text-[10px] text-[#64748B]" title={insight.detail}>{insight.detail}</p></article>)}
         </div>
-      </section>
-      <section hidden={mode === "collection"} aria-labelledby="billing-analytics-heading" className="space-y-2">
-        <h2 id="billing-analytics-heading" className="border-l-2 border-[#1976D2] pl-2 text-xs font-semibold tracking-wide text-[#1976D2]">
-          BILLING ANALYTICS
+      </section> : null}
+      {mode === "billing" ? <section aria-labelledby="billing-analytics-heading" className="space-y-2">
+        <h2 id="billing-analytics-heading" className="text-sm font-semibold text-slate-900">
+          Billing analytics
         </h2>
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
           <ChartCard
             title="Planned vs actual billing"
             description="Monthly planned billing cycles compared with invoiced amounts from actual billing records."
@@ -806,386 +720,16 @@ export function OverviewView({
             error={error}
             empty={billingAnalyticsRows.every((row) => row.Planned === 0 && row["Actual billed"] === 0)}
           >
-            <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
+            <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
               <BarChart data={billingAnalyticsRows} barGap={2} onClick={(state) => { if (state?.activeLabel) onMonth(String(state.activeLabel)); }} style={{ cursor: "pointer" }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} />
                 <YAxis tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} width={72} />
                 <Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} />
                 <Legend />
-                <Bar dataKey="Planned" fill="#93C5FD" radius={[2, 2, 0, 0]} maxBarSize={22} isAnimationActive={false} />
-                <Bar dataKey="Actual billed" fill="#1976D2" radius={[2, 2, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                <Bar dataKey="Planned" fill="var(--chart-5)" radius={[2, 2, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                <Bar dataKey="Actual billed" fill="var(--financial-billing)" radius={[2, 2, 0, 0]} maxBarSize={22} isAnimationActive={false} />
               </BarChart>
-            </ChartContainer>
-          </ChartCard>
-          <ChartCard
-            title="Credit note and billing achievement trend"
-            description="Credit notes by record date alongside monthly actual billing achievement against planned cycles."
-            filename="credit-notes-billing-achievement.csv"
-            rows={billingAnalyticsRows.map((row) => ({
-              Month: row.month,
-              "Credit notes": row["Credit notes"],
-              "Billing achievement %": row["Billing achievement"] ?? "N/A",
-            }))}
-            loading={loading}
-            error={error}
-            empty={billingAnalyticsRows.every((row) => row["Credit notes"] === 0 && row["Billing achievement"] == null)}
-          >
-            <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
-              <ComposedChart data={billingAnalyticsRows} onClick={(state) => { if (state?.activeLabel) onMonth(String(state.activeLabel)); }} style={{ cursor: "pointer" }}>
-                <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} />
-                <YAxis yAxisId="amount" tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} width={72} />
-                <YAxis yAxisId="percent" orientation="right" tickFormatter={(value) => formatPercent(Number(value))} tickLine={false} axisLine={false} tick={axisTick} width={58} />
-                <Tooltip formatter={(value, name) => name === "Billing achievement" ? formatPercent(Number(value)) : formatInr(Number(value))} contentStyle={tooltipStyle} />
-                <Legend />
-                <Bar yAxisId="amount" dataKey="Credit notes" fill="#DC4545" radius={[2, 2, 0, 0]} maxBarSize={22} isAnimationActive={false} />
-                <Line yAxisId="percent" dataKey="Billing achievement" stroke="#1976D2" strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
-              </ComposedChart>
-            </ChartContainer>
-          </ChartCard>
-          <ChartCard
-            title="Billing status distribution"
-            description="Billed amount by the current billing status selection. Select a segment to filter records."
-            filename="billing-status-distribution.csv"
-            rows={billingStatusRows.map((row) => ({ Status: row.name, "Billed amount": row.value, Invoices: row.invoices }))}
-            loading={loading}
-            error={error}
-            empty={billingStatusRows.length === 0}
-          >
-            <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
-              <ChartContainer config={chartConfig} className="aspect-auto h-52 w-full">
-                <PieChart>
-                  <Pie data={billingStatusRows} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} stroke="var(--card)" strokeWidth={2} isAnimationActive={false}>
-                    {billingStatusRows.map((row) => (
-                      <Cell
-                        key={row.name}
-                        fill={row.name.toLowerCase().includes("overdue") ? "#DC4545" : row.name.toLowerCase().includes("pending") ? "#E69A23" : row.name.toLowerCase().includes("paid") || row.name.toLowerCase().includes("complete") ? "#15966A" : "#1976D2"}
-                        cursor="pointer"
-                        onClick={() => onCrossFilter({ kind: "status", value: row.name })}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} />
-                </PieChart>
-              </ChartContainer>
-              <ul className="space-y-1.5">
-                {billingStatusRows.map((row) => (
-                  <li key={row.name} className="flex items-center justify-between gap-2 text-xs">
-                    <button type="button" onClick={() => onCrossFilter({ kind: "status", value: row.name })} className="truncate text-left text-[#64748B] hover:text-[#1976D2]">{row.name}</button>
-                    <span className="shrink-0 font-mono text-[#17365D] tabular-nums">{formatInr(row.value, true)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </ChartCard>
-          <FyLabelProvider label="">
-            <PoRenewalTable />
-          </FyLabelProvider>
-        </div>
-      </section>
-
-      <section hidden={mode === "billing"} aria-labelledby="collection-analytics-heading" className="space-y-2">
-        <h2 id="collection-analytics-heading" className="border-l-2 border-[#15966A] pl-2 text-xs font-semibold tracking-wide text-[#15966A]">
-          COLLECTION ANALYTICS
-        </h2>
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          <ChartCard
-            title="Billed vs collected by month"
-            description="Collections are shown in the month received. Select a month to filter the review."
-            filename="billed-vs-collected.csv"
-            rows={invoiceLines.map((line) => ({
-              Month: line.month,
-              Customer: displayPartyName(line.customerName),
-              Company: displayPartyName(line.companyName),
-              "Invoice number": line.invoiceNumber,
-              "PO number": line.poNumber,
-              Scope: line.scope,
-              "Service type": line.serviceType,
-              "Billed amount without GST": line.billed,
-              "Collected amount without GST": line.collected,
-              Outstanding: line.outstanding,
-              Status: line.status,
-            }))}
-            loading={loading}
-            error={error}
-            empty={monthRows.every(
-              (row) =>
-                row["Billed amount without GST"] === 0 &&
-                row["Collected amount without GST"] === 0,
-            )}
-          >
-            <ChartContainer
-              config={chartConfig}
-              className="aspect-auto h-60 w-full"
-            >
-              <AreaChart
-                data={monthRows}
-                margin={{ top: 12, right: 12, bottom: 0, left: 4 }}
-                onClick={(state) => {
-                  if (state?.activeLabel) onMonth(String(state.activeLabel));
-                }}
-                style={{ cursor: "pointer" }}
-              >
-                <defs>
-                  <linearGradient id="billedTrendFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#29B6E1" stopOpacity={0.24} />
-                    <stop offset="100%" stopColor="#29B6E1" stopOpacity={0.01} />
-                  </linearGradient>
-                  <linearGradient id="collectedTrendFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#E58B32" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="#E58B32" stopOpacity={0.01} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical stroke="var(--border)" strokeOpacity={0.28} strokeDasharray="3 4" />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={axisTick}
-                />
-                <YAxis
-                  tickFormatter={(value) => formatInr(Number(value), true)}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={axisTick}
-                  width={72}
-                />
-                <Tooltip
-                  formatter={(value) => formatInr(Number(value))}
-                  contentStyle={tooltipStyle}
-                  cursor={{ stroke: "var(--muted-foreground)", strokeOpacity: 0.35, strokeDasharray: "4 4" }}
-                />
-                <Legend />
-                <Area
-                  type="monotone"
-                  dataKey="Billed amount without GST"
-                  name="Billed"
-                  stroke="#29B6E1"
-                  strokeWidth={2.5}
-                  fill="url(#billedTrendFill)"
-                  activeDot={{ r: 5, fill: "#29B6E1", stroke: "var(--card)", strokeWidth: 2 }}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Collected amount without GST"
-                  name="Collected"
-                  stroke="#E58B32"
-                  strokeWidth={2.5}
-                  fill="url(#collectedTrendFill)"
-                  activeDot={{ r: 5, fill: "#E58B32", stroke: "var(--card)", strokeWidth: 2 }}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ChartContainer>
-          </ChartCard>
-          <ChartCard
-            title="Collection status"
-            description={
-              partial > 0
-                ? `${formatCount(partial)} partially collected invoices are already included in collected and outstanding.`
-                : "Collected, pending, and overdue amounts for this selection."
-            }
-            filename="collection-status.csv"
-            rows={slices.map((slice) => ({
-              Status: slice.name,
-              Amount: slice.value,
-            }))}
-            loading={loading}
-            error={error}
-            empty={slices.every((slice) => slice.value === 0)}
-          >
-            <div className="grid min-w-0 grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
-              <ChartContainer
-                config={chartConfig}
-                className="aspect-auto h-52 w-full"
-              >
-                <PieChart>
-                  <Pie
-                    data={slices.filter((slice) => slice.value > 0)}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={52}
-                    outerRadius={74}
-                    stroke="var(--card)"
-                    strokeWidth={2}
-                    isAnimationActive={false}
-                  >
-                    {slices
-                      .filter((slice) => slice.value > 0)
-                      .map((slice) => (
-                        <Cell
-                          key={slice.name}
-                          fill={sliceColor[slice.name] ?? "#98A2B3"}
-                          cursor="pointer"
-                          onClick={() => openCollectionSlice(slice.name)}
-                        />
-                      ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value) => formatInr(Number(value))}
-                    contentStyle={tooltipStyle}
-                  />
-                </PieChart>
-              </ChartContainer>
-              <ul className="min-w-0 space-y-1.5">
-                {slices.map((slice) => (
-                  <li
-                    key={slice.name}
-                    className="flex min-w-0 items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5 text-[#667085]">
-                      <span
-                        className="size-2 rounded-sm"
-                        style={{
-                          background: sliceColor[slice.name] ?? "#98A2B3",
-                        }}
-                      />
-                      <span className="truncate">{slice.name}</span>
-                    </span>
-                    <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 font-mono text-[#17365D] tabular-nums">
-                      <HoverAmount
-                        value={slice.value}
-                        className="font-mono text-[#17365D] tabular-nums"
-                      />
-                      <span className="text-[10px] text-[#64748B]">
-                        {formatPercent(
-                          collectionStatusTotal > 0
-                            ? (slice.value / collectionStatusTotal) * 100
-                            : 0,
-                        )}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </ChartCard>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          <RankChart
-            title="Revenue by company"
-            description="Top companies by billed amount. Select a bar to focus that company."
-            filename="revenue-by-company.csv"
-            rows={companyRows}
-            data={companies}
-            dataKey="billed"
-            color="#1976D2"
-            loading={loading}
-            error={error}
-            onPick={(name) => onCrossFilter({ kind: "company", value: name })}
-          />
-          <RankChart
-            title="Outstanding by customer"
-            description="Top 10 customers by total unpaid balance, including balances without a due date."
-            filename="outstanding-by-customer.csv"
-            rows={customerRows}
-            data={customers}
-            dataKey="due"
-            color="#E69A23"
-            loading={loading}
-            error={error}
-            onPick={(name) => onCrossFilter({ kind: "customer", value: name })}
-          />
-          <RankChart
-            title="Overdue amount by company"
-            description="Companies with the highest unpaid balances past their due dates. Select a bar to focus that company."
-            filename="overdue-by-company.csv"
-            rows={overdueCompanyRows}
-            data={overdueCompanies}
-            dataKey="pastDue"
-            color="#DC4545"
-            loading={loading}
-            error={error}
-            onPick={(name) => onCrossFilter({ kind: "company", value: name })}
-          />
-          <RankChart
-            title="Outstanding by company"
-            description="Total unpaid balance by company, including balances without a due date. Select a bar to focus that company."
-            filename="outstanding-by-company.csv"
-            rows={outstandingCompanyRows}
-            data={outstandingCompanies}
-            dataKey="due"
-            color="#E69A23"
-            loading={loading}
-            error={error}
-            onPick={(name) => onCrossFilter({ kind: "company", value: name })}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          <ChartCard
-            title="Revenue and collection trend"
-            description="Compare billed, collected, and remaining invoice balances by billing month. Select a month to filter the review."
-            filename="revenue-collection-trend.csv"
-            rows={monthRows}
-            loading={loading}
-            error={error}
-            empty={monthRows.every(
-              (row) =>
-                row["Billed amount without GST"] === 0 &&
-                row["Collected amount without GST"] === 0,
-            )}
-          >
-            <ChartContainer
-              config={chartConfig}
-              className="aspect-auto h-60 w-full"
-            >
-              <ComposedChart
-                data={monthRows}
-                onClick={(state) => {
-                  if (state?.activeLabel) onMonth(String(state.activeLabel));
-                }}
-                style={{ cursor: "pointer" }}
-              >
-                <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={axisTick}
-                />
-                <YAxis
-                  tickFormatter={(value) => formatInr(Number(value), true)}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={axisTick}
-                  width={72}
-                />
-                <Tooltip
-                  formatter={(value) => formatInr(Number(value))}
-                  contentStyle={tooltipStyle}
-                />
-                <Legend />
-                <Line
-                  dataKey="Billed amount without GST"
-                  stroke="var(--color-billing)"
-                  strokeWidth={2}
-                  dot={false}
-                  type="linear"
-                  isAnimationActive={false}
-                />
-                <Line
-                  dataKey="Collected amount without GST"
-                  stroke="var(--color-payment)"
-                  strokeWidth={2}
-                  dot={false}
-                  type="linear"
-                  isAnimationActive={false}
-                />
-                <Line
-                  dataKey="Outstanding amount without GST"
-                  stroke="var(--color-outstanding)"
-                  strokeWidth={2}
-                  dot={false}
-                  type="linear"
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
             </ChartContainer>
           </ChartCard>
           <ChartCard
@@ -1199,7 +743,7 @@ export function OverviewView({
           >
             <ChartContainer
               config={chartConfig}
-              className="aspect-auto h-60 w-full"
+              className="aspect-auto h-56 w-full"
             >
               <AreaChart
                 data={mrrRows}
@@ -1210,8 +754,8 @@ export function OverviewView({
               >
                 <defs>
                   <linearGradient id={mrrFillId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#93C5FD" stopOpacity={0.5} />
-                    <stop offset="100%" stopColor="#93C5FD" stopOpacity={0.04} />
+                    <stop offset="0%" stopColor="var(--chart-5)" stopOpacity={0.5} />
+                    <stop offset="100%" stopColor="var(--chart-5)" stopOpacity={0.04} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -1237,7 +781,7 @@ export function OverviewView({
                   dataKey="MRR"
                   name="MRR"
                   type="monotone"
-                  stroke="#1976D2"
+                  stroke="var(--financial-billing)"
                   strokeWidth={2}
                   fill={`url(#${mrrFillId})`}
                   dot={false}
@@ -1246,67 +790,74 @@ export function OverviewView({
               </AreaChart>
             </ChartContainer>
           </ChartCard>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          <AgingAnalyticsChart
-            invoiceLines={invoiceLines}
-            loading={loading}
-            error={error}
-            onOpenNotDue={() => onKpiClick("notYetDue")}
-            onOpenOverdue={() => onKpiClick("overdueAmount")}
-            onOpenUndated={() => onKpiClick("totalReceivables")}
-          />
           <ChartCard
-            title="Monthly collection efficiency"
-            description="Monthly collection-to-billing ratio: receipts posted in a month divided by net billing dated that month. Receipt timing can differ from the period-wide collection efficiency KPI."
-            filename="monthly-collection-efficiency.csv"
-            rows={monthlyEfficiency.map((row) => ({
+            title="Credit note and billing achievement trend"
+            description="Credit notes by record date alongside monthly actual billing achievement against planned cycles."
+            filename="credit-notes-billing-achievement.csv"
+            rows={billingAnalyticsRows.map((row) => ({
               Month: row.month,
-              "Collection-to-billing ratio": row.efficiency ?? "N/A",
+              "Credit notes": row["Credit notes"],
+              "Billing achievement %": row["Billing achievement"] ?? "N/A",
             }))}
             loading={loading}
             error={error}
-            empty={monthlyEfficiency.every((row) => row.efficiency == null)}
+            empty={billingAnalyticsRows.every((row) => row["Credit notes"] === 0 && row["Billing achievement"] == null)}
           >
-            <ChartContainer config={collectionEfficiencyConfig} className="aspect-auto h-60 w-full">
-              <LineChart
-                data={monthlyEfficiency}
-                onClick={(state) => {
-                  if (state?.activeLabel) onMonth(String(state.activeLabel));
-                }}
-                style={{ cursor: "pointer" }}
-              >
+            <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
+              <ComposedChart data={billingAnalyticsRows} onClick={(state) => { if (state?.activeLabel) onMonth(String(state.activeLabel)); }} style={{ cursor: "pointer" }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} />
-                <YAxis
-                  tickFormatter={(value) => formatPercent(Number(value))}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={axisTick}
-                  width={58}
-                />
-                <Tooltip
-                  formatter={(value) => value == null ? "N/A" : formatPercent(Number(value))}
-                  contentStyle={tooltipStyle}
-                />
+                <YAxis yAxisId="amount" tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} width={72} />
+                <YAxis yAxisId="percent" orientation="right" tickFormatter={(value) => formatPercent(Number(value))} tickLine={false} axisLine={false} tick={axisTick} width={58} />
+                <Tooltip formatter={(value, name) => name === "Billing achievement" ? formatPercent(Number(value)) : formatInr(Number(value))} contentStyle={tooltipStyle} />
                 <Legend />
-                <Line
-                  dataKey="efficiency"
-                  name="Monthly collection-to-billing ratio"
-                  stroke="var(--color-efficiency)"
-                  strokeWidth={2}
-                  type="monotone"
-                  connectNulls={false}
-                  activeDot={{ r: 4 }}
-                  isAnimationActive={false}
-                />
-              </LineChart>
+                <Bar yAxisId="amount" dataKey="Credit notes" fill="var(--financial-overdue)" radius={[2, 2, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                <Line yAxisId="percent" dataKey="Billing achievement" stroke="var(--financial-billing)" strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
+              </ComposedChart>
             </ChartContainer>
           </ChartCard>
+          <ChartCard
+            title="Billing status distribution"
+            description="Billed amount by the current billing status selection. Select a segment to filter records."
+            filename="billing-status-distribution.csv"
+            rows={billingStatusRows.map((row) => ({ Status: row.name, "Billed amount": row.value, Invoices: row.invoices }))}
+            loading={loading}
+            error={error}
+            empty={billingStatusRows.length === 0}
+          >
+            <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+              <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
+                <PieChart>
+                  <Pie data={billingStatusRows} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} stroke="var(--card)" strokeWidth={2} isAnimationActive={false}>
+                    {billingStatusRows.map((row) => (
+                      <Cell
+                        key={row.name}
+                        fill={row.name.toLowerCase().includes("overdue") ? "var(--financial-overdue)" : row.name.toLowerCase().includes("pending") ? "var(--financial-pending)" : row.name.toLowerCase().includes("paid") || row.name.toLowerCase().includes("complete") ? "var(--financial-collected)" : "var(--financial-billing)"}
+                        cursor="pointer"
+                        onClick={() => onCrossFilter({ kind: "status", value: row.name })}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} />
+                </PieChart>
+              </ChartContainer>
+              <ul className="space-y-1.5">
+                {billingStatusRows.map((row) => (
+                  <li key={row.name} className="flex items-center justify-between gap-2 text-xs">
+                    <button type="button" onClick={() => onCrossFilter({ kind: "status", value: row.name })} className="truncate text-left text-[#64748B] hover:text-[#1976D2]">{row.name}</button>
+                    <span className="shrink-0 font-mono text-[#17365D] tabular-nums">{formatInr(row.value, true)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </ChartCard>
+          <FyLabelProvider label="">
+            <PoRenewalTable />
+          </FyLabelProvider>
         </div>
-      </section>
-      <section hidden={mode === "collection"} aria-labelledby="customer-ledger-heading" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      </section> : null}
+
+      {mode === "billing" ? <section aria-labelledby="customer-ledger-heading" className="flex max-h-[28rem] flex-col overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h2 id="customer-ledger-heading" className="text-sm font-semibold text-slate-900">Customer ledger</h2>
@@ -1319,11 +870,11 @@ export function OverviewView({
               value={ledgerQuery}
               onChange={(event) => { setLedgerQuery(event.target.value); setLedgerPage(1); }}
               placeholder="Search customer, company, invoice"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-800 outline-none transition focus:border-indigo-300 focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-800 outline-none transition focus:border-[#1976D2] focus:bg-white focus:ring-2 focus:ring-[#1976D2]/20"
             />
           </label>
         </div>
-        <div className="overflow-x-auto">
+        <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full min-w-[760px] border-collapse text-left text-xs">
             <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
               <tr>
@@ -1331,14 +882,13 @@ export function OverviewView({
                 <th className="px-4 py-3 font-semibold">Company</th>
                 <th className="px-4 py-3 font-semibold">Invoice ID</th>
                 <th className="px-4 py-3 font-semibold">Date</th>
-                <th className="px-4 py-3 text-right font-semibold">Amount (â‚¹)</th>
+                <th className="px-4 py-3 text-right font-semibold">Amount (₹)</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-5 py-3 text-right font-semibold">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {ledgerPageItems.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-500">No invoice records match this search.</td></tr>
+                <tr><td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500">No invoice records match this search.</td></tr>
               ) : ledgerPageItems.map((invoice) => (
                 <tr key={invoice.identity} className="text-slate-700 transition-colors hover:bg-slate-50/80">
                   <td className="max-w-56 truncate px-5 py-3 font-medium text-slate-900" title={invoice.customerName}>{invoice.customerName}</td>
@@ -1351,30 +901,25 @@ export function OverviewView({
                       {invoice.status}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-right">
-                    <button type="button" onClick={() => onCrossFilter({ kind: "customer", value: invoice.customerName })} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700">
-                      Filter
-                    </button>
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500 sm:px-5">
-          <span>Showing {filteredLedger.length === 0 ? 0 : (activeLedgerPage - 1) * 8 + 1}â€“{Math.min(activeLedgerPage * 8, filteredLedger.length)} of {filteredLedger.length}</span>
+          <span>Showing {filteredLedger.length === 0 ? 0 : (activeLedgerPage - 1) * 8 + 1}–{Math.min(activeLedgerPage * 8, filteredLedger.length)} of {filteredLedger.length}</span>
           <div className="flex items-center gap-2">
             <button type="button" disabled={activeLedgerPage <= 1} onClick={() => setLedgerPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
             <span className="min-w-12 text-center tabular-nums">{activeLedgerPage} / {ledgerPageCount}</span>
             <button type="button" disabled={activeLedgerPage >= ledgerPageCount} onClick={() => setLedgerPage((page) => Math.min(ledgerPageCount, page + 1))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
           </div>
         </div>
-      </section>
-      <section hidden={mode !== "all"} aria-labelledby="management-insights-heading" className="space-y-2">
-        <h2 id="management-insights-heading" className="border-l-2 border-[#17365D] pl-2 text-xs font-semibold tracking-wide text-[#17365D]">
-          MANAGEMENT INSIGHTS
+      </section> : null}
+      {mode === "all" ? <section aria-labelledby="management-insights-heading" className="space-y-2">
+        <h2 id="management-insights-heading" className="text-sm font-semibold text-slate-900">
+          Management insights
         </h2>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <InsightCard
             label="Highest outstanding customer"
             value={customers[0] ? displayPartyName(customers[0].name) : "No outstanding balances"}
@@ -1415,7 +960,7 @@ export function OverviewView({
             onClick={() => onKpiClick("totalCollected")}
           />
         </div>
-      </section>
+      </section> : null}
 
     </div>
   );
@@ -1457,7 +1002,7 @@ export function PartyView({
           ? "Customer revenue, collected amount without GST, outstanding balances, and overdue exposure."
           : "Company billed amount, collected amount without GST, outstanding, and overdue amounts."}
       </p>
-      <div className="grid shrink-0 grid-cols-1 items-start gap-3 xl:grid-cols-2">
+      <div className="grid shrink-0 grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
         <RankChart
           title={
             purpose === "customer"
@@ -1505,7 +1050,7 @@ export function PartyView({
         >
           <ChartContainer
             config={chartConfig}
-            className="aspect-auto h-72 w-full"
+            className="aspect-auto h-56 w-full"
           >
             <BarChart
               data={rankedChart}
@@ -1538,7 +1083,7 @@ export function PartyView({
                 <Bar
                   dataKey="billed"
                   name="Billed amount without GST"
-                  fill="#1976D2"
+                  fill="var(--financial-billing)"
                   maxBarSize={12}
                   isAnimationActive={false}
                 />
@@ -1546,21 +1091,21 @@ export function PartyView({
               <Bar
                 dataKey="collected"
                 name="Collected amount without GST"
-                fill="#15966A"
+                fill="var(--financial-collected)"
                 maxBarSize={12}
                 isAnimationActive={false}
               />
               <Bar
                 dataKey="due"
                 name="Outstanding"
-                fill="#E69A23"
+                fill="var(--financial-pending)"
                 maxBarSize={12}
                 isAnimationActive={false}
               />
               <Bar
                 dataKey="pastDue"
                 name="Overdue"
-                fill="#DC4545"
+                fill="var(--financial-overdue)"
                 maxBarSize={12}
                 isAnimationActive={false}
               />
@@ -1568,12 +1113,12 @@ export function PartyView({
           </ChartContainer>
         </ChartCard>
       </div>
-      <article className="flex min-h-80 min-w-0 flex-1 flex-col rounded-xl border border-[#e3e8ef] bg-white p-3.5 shadow-sm sm:p-4">
+      <article className="flex h-full min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-border bg-card p-3.5 sm:p-4">
         <h3 className="mb-2 shrink-0 text-sm font-semibold text-[#1c2430]">
           {title}
         </h3>
         <DataTable
-          className="max-h-none min-h-0 flex-1"
+          className="max-h-56 min-h-0 flex-1"
           sort={sort}
           onSort={(id) =>
             setSort((current) =>
@@ -1622,10 +1167,22 @@ export function AgingView({
   records,
   aging,
   hiddenReason,
+  invoiceLines,
+  loading,
+  error,
+  onOpenNotDue,
+  onOpenOverdue,
+  onOpenUndated,
 }: {
   records: RevenueRecord[];
   aging: AgingSummary | null;
   hiddenReason: string | null;
+  invoiceLines: BillingInvoiceLine[];
+  loading: boolean;
+  error: string | null;
+  onOpenNotDue: () => void;
+  onOpenOverdue: () => void;
+  onOpenUndated: () => void;
 }) {
   const outstanding = records.filter(
     (record) => toNumber(record.overdueAmount) > 0,
@@ -1642,6 +1199,14 @@ export function AgingView({
       <p className="text-sm text-[#667085]">
         Receivables aging for outstanding invoices that have a due date.
       </p>
+      <AgingAnalyticsChart
+        invoiceLines={invoiceLines}
+        loading={loading}
+        error={error}
+        onOpenNotDue={onOpenNotDue}
+        onOpenOverdue={onOpenOverdue}
+        onOpenUndated={onOpenUndated}
+      />
       {hiddenReason ? (
         <p className="rounded-md border border-[#f3e2b8] bg-[#fff8eb] px-3 py-2 text-sm text-[#8a5a00]">
           {hiddenReason}
@@ -1654,7 +1219,7 @@ export function AgingView({
         </p>
       ) : null}
       {!hiddenReason && aging?.supported ? (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
           <ChartCard
             className="xl:col-span-2"
             title="Overdue by age"
@@ -1665,7 +1230,7 @@ export function AgingView({
           >
             <ChartContainer
               config={chartConfig}
-              className="aspect-auto h-60 w-full"
+              className="aspect-auto h-56 w-full"
             >
               <BarChart data={aging.buckets}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -1691,7 +1256,7 @@ export function AgingView({
                 <Bar
                   dataKey="amount"
                   name="Overdue"
-                  fill="#DC4545"
+                  fill="var(--financial-overdue)"
                   radius={[2, 2, 0, 0]}
                   maxBarSize={36}
                   isAnimationActive={false}
@@ -1725,6 +1290,7 @@ export function AgingView({
           Outstanding records
         </h3>
         <DataTable
+          className="max-h-56"
           columns={[
             { id: "customer", label: "Customer" },
             { id: "company", label: "Company" },
@@ -1746,12 +1312,12 @@ export function AgingView({
           rows={outstanding.map((record) => [
             displayPartyName(record.customerName),
             displayPartyName(record.companyName),
-            record.poNumber || "â€”",
+            record.poNumber || "—",
             <Money key="billed" value={toNumber(record.amount)} />,
             <Money key="collected" value={toNumber(record.collectedAmount)} />,
             <Money key="due" value={toNumber(record.overdueAmount)} />,
             <Money key="past" value={toNumber(record.pastDueAmount)} />,
-            record.status || "â€”",
+            record.status || "—",
           ])}
         />
       </article>
@@ -1796,7 +1362,7 @@ export function ForecastView({
       >
         <ChartContainer
           config={chartConfig}
-          className="aspect-auto h-72 w-full"
+          className="aspect-auto h-56 w-full"
         >
           <BarChart data={series} barGap={2}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -1820,14 +1386,14 @@ export function ForecastView({
             <Legend />
             <Bar
               dataKey="Projected"
-              fill="#9ECBF5"
+              fill="var(--chart-5)"
               radius={[2, 2, 0, 0]}
               maxBarSize={18}
               isAnimationActive={false}
             />
             <Bar
               dataKey="Billed amount without GST"
-              fill="#1976D2"
+              fill="var(--financial-billing)"
               radius={[2, 2, 0, 0]}
               maxBarSize={18}
               isAnimationActive={false}
@@ -1835,7 +1401,7 @@ export function ForecastView({
           </BarChart>
         </ChartContainer>
       </ChartCard>
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <SecondaryStat
           label="Total revenue projected without GST"
           value={projected}
@@ -1889,9 +1455,9 @@ function AgingAnalyticsChart({
   }
   const amounts = new Map<string, { amount: number; invoices: number }>([
     ["Not Due", { amount: 0, invoices: 0 }],
-    ["1â€“15 Days", { amount: 0, invoices: 0 }],
-    ["16â€“30 Days", { amount: 0, invoices: 0 }],
-    ["31â€“45 Days", { amount: 0, invoices: 0 }],
+    ["1–15 Days", { amount: 0, invoices: 0 }],
+    ["16–30 Days", { amount: 0, invoices: 0 }],
+    ["31–45 Days", { amount: 0, invoices: 0 }],
     ["Above 45 Days", { amount: 0, invoices: 0 }],
     ["No Due Date", { amount: 0, invoices: 0 }],
   ]);
@@ -1902,7 +1468,7 @@ function AgingAnalyticsChart({
     if (invoice.dueDate) {
       const dueValue = Date.parse(`${invoice.dueDate}T00:00:00Z`);
       const daysLate = Math.floor((todayValue - dueValue) / 86_400_000);
-      label = daysLate <= 0 ? "Not Due" : daysLate <= 15 ? "1â€“15 Days" : daysLate <= 30 ? "16â€“30 Days" : daysLate <= 45 ? "31â€“45 Days" : "Above 45 Days";
+      label = daysLate <= 0 ? "Not Due" : daysLate <= 15 ? "1–15 Days" : daysLate <= 30 ? "16–30 Days" : daysLate <= 45 ? "31–45 Days" : "Above 45 Days";
     }
     const bucket = amounts.get(label)!;
     bucket.amount += invoice.outstanding;
@@ -1926,7 +1492,7 @@ function AgingAnalyticsChart({
       {empty ? (
         <p className="py-10 text-center text-sm text-[#64748B]">No outstanding balances for this selection.</p>
       ) : (
-        <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
+        <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
           <BarChart data={agingRows}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tick={axisTick} />
@@ -1976,7 +1542,7 @@ function InsightCard({
     : tone === "warning"
       ? "text-[#B7791F]"
       : "text-[#17365D]";
-  const classes = "min-h-24 min-w-0 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-3 text-left shadow-[0_1px_2px_rgba(16,24,40,0.035)]";
+  const classes = "flex h-full min-h-24 min-w-0 flex-col rounded-xl border border-border bg-card px-3.5 py-3 text-left";
   const content = (
     <>
       <p className="text-[11px] font-medium text-[#64748B]">{label}</p>
@@ -2026,7 +1592,7 @@ function RankChart({
       error={error}
       empty={data.length === 0}
     >
-      <ChartContainer config={chartConfig} className="aspect-auto h-72 w-full">
+      <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
         <BarChart
           data={chartData}
           layout="vertical"
@@ -2085,7 +1651,7 @@ function SecondaryStat({
   hint: string;
 }) {
   return (
-    <article className="flex items-center justify-between gap-3 rounded-xl border border-[#e3e8ef] bg-white px-3.5 py-3 shadow-sm">
+    <article className="flex h-full items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-3">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1">
           <p className="text-[11px] font-medium text-[#667085]">{label}</p>
@@ -2106,7 +1672,7 @@ function Money({ value }: { value: number }) {
 }
 
 function shorten(value: string) {
-  return value.length > 18 ? `${value.slice(0, 17)}â€¦` : value;
+  return value.length > 18 ? `${value.slice(0, 17)}…` : value;
 }
 
 function compareParty(

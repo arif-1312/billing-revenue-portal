@@ -9,6 +9,7 @@ import {
   sanitizeEmailError,
 } from "./outcome"
 import type { OutboundMail } from "./mime"
+import { SmtpAuthenticationError, SmtpRateLimitError } from "./smtp"
 
 export type DeliveryPayload = {
   recipientName: string
@@ -126,9 +127,12 @@ export async function attemptDelivery(input: {
     return deliveryOutcome({
       attemptCount: input.job.attemptCount,
       maxAttempts: input.job.maxAttempts,
-      result: authenticationThrottled ? "deferred" : classifyDeliveryError(error),
+      result: authenticationThrottled || error instanceof SmtpAuthenticationError || error instanceof SmtpRateLimitError
+        ? "deferred"
+        : classifyDeliveryError(error),
       now: input.now,
       error: errorMessage,
+      retryAfterMs: error instanceof SmtpRateLimitError ? 30_000 : undefined,
     })
   }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { maskEmailAddress, normalizeEmailAddress } from "./address"
 import { attemptDelivery } from "./attempt"
+import { SmtpAuthenticationError, SmtpRateLimitError } from "./smtp"
 import { publicSmtpStatus, readSmtpConfig } from "./config"
 import { applicationLink } from "./links"
 import { buildMimeMessage } from "./mime"
@@ -292,6 +293,37 @@ describe("mocked transport", () => {
     fromName: "Billing & Revenue Portal",
     fromAddress: "billing@example.com",
   }
+
+  it("defers authentication failures without consuming delivery attempts", async () => {
+    const outcome = await attemptDelivery({
+      job: {
+        recipientEmail: "asha@example.com", cc: [], bcc: [], subject: "Notice",
+        attemptCount: 0, maxAttempts: 5, payload: { title: "Notice", body: "Update" },
+      },
+      config, now, portalName: "Billing",
+      transport: async () => { throw new SmtpAuthenticationError() },
+    })
+
+    expect(outcome.status).toBe("PENDING")
+    expect(outcome.attemptCount).toBe(0)
+    expect(outcome.lastError).toMatch(/authentication failed/i)
+  })
+
+  it("defers provider rate limits without consuming delivery attempts", async () => {
+    const outcome = await attemptDelivery({
+      job: {
+        recipientEmail: "asha@example.com", cc: [], bcc: [], subject: "Notice",
+        attemptCount: 0, maxAttempts: 5, payload: { title: "Notice", body: "Update" },
+      },
+      config, now, portalName: "Billing",
+      transport: async () => { throw new SmtpRateLimitError() },
+    })
+
+    expect(outcome.status).toBe("PENDING")
+    expect(outcome.attemptCount).toBe(0)
+    expect(outcome.lastError).toMatch(/rate limit/i)
+    expect(outcome.nextAttemptAt.getTime()).toBe(now.getTime() + 30_000)
+  })
 
   it("sends the rendered message and does not call the transport when SMTP is missing", async () => {
     const sent: string[] = []

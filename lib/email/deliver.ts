@@ -27,7 +27,6 @@ export async function processEmailBatch(options?: {
   }
 
   batchInProgress = true
-  const now = options?.now ?? new Date()
   const limit = Math.min(Math.max(options?.limit ?? 10, 1), 50)
 
   try {
@@ -44,7 +43,7 @@ export async function processEmailBatch(options?: {
 
     try {
       for (const job of jobs) {
-        const status = await deliverOne(job, transport, now)
+        const status = await deliverOne(job, transport, options?.now ?? new Date())
         if (status === "SENT") counts.sent += 1
         if (status === "FAILED") counts.failed += 1
         if (status === "RETRYING") counts.retrying += 1

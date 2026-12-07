@@ -18,7 +18,6 @@ import {
   percentDelta,
   toggleFilterToken,
   sumRecords,
-  toNumber,
   trendTone,
   type CrossFilter,
   type DashboardFilters,
@@ -28,7 +27,8 @@ import {
   type TrendTone,
 } from "@/lib/revenue-metrics";
 
-import { DashboardTabs, isDashboardView, type DashboardView } from "./dashboard-tabs";
+import { resolveDashboardLocation, updateDashboardLocation } from "./dashboard-navigation";
+import { DashboardTabs, type DashboardView } from "./dashboard-tabs";
 import { FyLabelProvider } from "./fy-badge";
 import { FilterChips } from "./filter-chips";
 import { KpiDetailsDialog } from "./kpi-details-dialog";
@@ -37,6 +37,16 @@ import { AgingView, ForecastView, OverviewView, PartyView } from "./report-views
 import { SlicerBar } from "./slicer-bar";
 
 const months = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
+
+const viewCopy: Record<DashboardView, string> = {
+  overview: "Billing, collection, and exposure for the selected period.",
+  billing: "Planned billing, invoices raised, and credit notes.",
+  collection: "Cash received, open receivables, and overdue balances.",
+  forecast: "Amount expected to be billed against what has already been invoiced.",
+  customers: "Customer billing, collections, and outstanding exposure.",
+  companies: "Billed, collected, and outstanding amounts by company.",
+  aging: "How long unpaid invoices have been past their due date.",
+};
 const quarterMonthIndexes: Record<string, number[]> = {
   "1": [0, 1, 2],
   "2": [3, 4, 5],
@@ -143,8 +153,9 @@ export function ManagementReport({
   const pathname = usePathname();
   const params = useSearchParams();
   const [selectedKpi, setSelectedKpi] = useState<KpiDetailKey | null>(null);
-  const requested = params.get("view");
-  const view: DashboardView = isDashboardView(requested) ? requested : "overview";
+  const requestedView = params.get("view");
+  const requestedSection = params.get("section");
+  const view = resolveDashboardLocation(requestedView, requestedSection).view;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -154,10 +165,14 @@ export function ManagementReport({
     return () => window.removeEventListener("keydown", onKey);
   }, [setCrossFilter]);
 
+  useEffect(() => {
+    const canonical = updateDashboardLocation(params.toString(), view);
+    if (requestedView === view && !requestedSection) return;
+    router.replace(`${pathname}?${canonical.toString()}`, { scroll: false });
+  }, [pathname, params, requestedSection, requestedView, router, view]);
+
   const setView = (next: DashboardView) => {
-    const query = new URLSearchParams(params.toString());
-    query.set("view", next);
-    if (!query.get("tab")) query.set("tab", "revenue");
+    const query = updateDashboardLocation(params.toString(), next);
     router.replace(`${pathname}?${query.toString()}`, { scroll: false });
   };
 
@@ -225,20 +240,6 @@ export function ManagementReport({
               : selectedKpi === "collectionEfficiency"
                 ? netBilled <= 0 || !creditNotes || Boolean(error)
                 : false;
-  const partial = usingRows
-    ? filtered.filter((record) => toNumber(record.collectedAmount) > 0 && (toNumber(record.overdueAmount) > 0 || toNumber(record.pastDueAmount) > 0)).length
-    : summary?.partialInvoiceCount ?? 0;
-  const slices = overdue == null
-    ? [
-      { name: "Collected", value: collected },
-      { name: "Pending", value: outstanding },
-    ]
-    : [
-      { name: "Collected", value: Math.max(collected, 0) },
-      { name: "Pending", value: Math.max(outstanding - overdue, 0) },
-      { name: "Overdue", value: Math.max(overdue, 0) },
-    ];
-  const collectionStatusTotal = slices.reduce((total, slice) => total + slice.value, 0);
   const previous = comparison;
   const comparisonLabel = previous?.label ?? null;
   const comparisonRecords = previous
@@ -363,16 +364,16 @@ export function ManagementReport({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="-mx-3 -mt-3 flex min-h-[calc(100svh-var(--header-height)-1rem)] min-w-0 flex-1 flex-col gap-5 bg-slate-50 px-3 py-4 sm:-mx-4 sm:-mt-4 sm:px-4 lg:-mt-6 lg:py-6">
+      <div className="-mx-3 -mt-3 flex min-h-[calc(100svh-var(--header-height)-1rem)] min-w-0 flex-1 flex-col gap-5 bg-background px-3 py-4 text-foreground sm:-mx-4 sm:-mt-4 sm:px-4 lg:-mt-6 lg:py-6">
         <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Revenue operations</h1>
-              <span className="rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">Revenue operations</h1>
+              <span className="rounded-md border border-border bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
                 {fyLabel}
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-500">Billing performance, cash collection, and customer exposure in one view.</p>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{viewCopy[view]}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             <p className="text-[11px] text-[#667085]">
@@ -389,8 +390,8 @@ export function ManagementReport({
           </div>
         </header>
 
-        <div className="no-print min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm sm:p-4">
-          <DashboardTabs value={view} onChange={setView} />
+        <DashboardTabs value={view} onChange={setView} />
+        <div className="no-print min-w-0 space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4">
           <SlicerBar
             filters={filters}
             companies={companies}
@@ -418,7 +419,7 @@ export function ManagementReport({
           <p role="alert" className="rounded-md border border-[#f3c7c9] bg-[#fdf2f2] px-3 py-2 text-sm text-[#C5363C]">{error}</p>
         ) : null}
         {(filterTokens(filters.company).length > 0 || selectedStatuses.length > 0 || crossFilter?.kind === "company" || crossFilter?.kind === "status") && summary ? (
-          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-[#6A5424] dark:bg-[#3A2E18] dark:text-[#FFC56B]">
             Credit notes have no company or purchase order status. These filters match notes through customers with matching purchase orders, so credit note and net billed amounts are estimates for this selection.
           </p>
         ) : null}
@@ -452,13 +453,10 @@ export function ManagementReport({
                 creditNotes={creditNotes}
                 creditNoteRecords={creditNoteRecords}
                 creditNotesError={Boolean(error)}
-                partial={partial}
                 projected={summary.totalRevenueProjected}
                 dueForBilling={summary.dueForBillingTillNow}
                 billingOverview={billingOverview}
                 deltas={deltas}
-                slices={slices}
-                collectionStatusTotal={collectionStatusTotal}
                 monthly={monthly}
                 recordRows={filtered}
                 invoiceLines={visibleLines}
@@ -497,6 +495,12 @@ export function ManagementReport({
                 records={filtered}
                 aging={usingRows ? null : summary.aging}
                 hiddenReason={usingRows ? "Aging buckets follow the period, company, customer, and date filters. Clear the billing status or chart selection to see them." : null}
+                invoiceLines={visibleLines}
+                loading={loading}
+                error={error}
+                onOpenNotDue={() => setSelectedKpi("notYetDue")}
+                onOpenOverdue={() => setSelectedKpi("overdueAmount")}
+                onOpenUndated={() => setSelectedKpi("totalReceivables")}
               />
             ) : null}
             {summary && view === "forecast" ? (
