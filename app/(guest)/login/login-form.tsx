@@ -8,23 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Eye, EyeOff } from "lucide-react";
-import Image from "next/image";
 
 type LoginActionState = {
   success: boolean;
   message: string;
 } | null;
 
-type LoginCompany = { id: string; name: string; logo: string | null };
+type LoginCompany = { id: string; name: string };
 
 export function LoginForm({
   companyName,
@@ -49,9 +40,7 @@ export function LoginForm({
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
 
     const user = identifier.trim();
-    const pass = password.trim();
-
-    if (!user || !pass || !companyId) {
+    if (!user || !password || !companyId) {
       event.preventDefault();
       setValidationError(!companyId ? "Select your company to continue." : "Username/email and password are required.");
       return;
@@ -104,46 +93,18 @@ export function LoginForm({
               </Field>
               <Field>
                 <FieldLabel htmlFor="companyId">Company</FieldLabel>
-                <input type="hidden" name="companyId" value={companyId} />
-                <Select
+                <select
+                  id="companyId"
+                  name="companyId"
                   value={companyId}
-                  onValueChange={(value) => {
-                    setCompanyId(value);
-                    setValidationError("");
-                  }}
+                  onChange={(event) => { setCompanyId(event.target.value); setValidationError(""); }}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  <SelectTrigger
-                    id="companyId"
-                    aria-label="Company"
-                    className="h-11 rounded-xl border-slate-200 bg-white"
-                  >
-                    <SelectValue placeholder="Select company" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {companies.map((company) => (
-                        <SelectItem key={company.id} value={company.id}>
-                          <span className="flex min-w-0 items-center gap-2">
-                            {company.logo ? (
-                              <Image
-                                src={company.logo}
-                                alt=""
-                                width={24}
-                                height={24}
-                                className="size-6 shrink-0 rounded-md object-contain"
-                              />
-                            ) : (
-                              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/15 text-xs font-semibold text-primary">
-                                {company.name.slice(0, 1).toUpperCase()}
-                              </span>
-                            )}
-                            <span className="truncate">{company.name}</span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                  <option value="">Select a company</option>
+                  {companies.map((company) => (
+                    <option key={company.id} value={company.id}>{company.name}</option>
+                  ))}
+                </select>
               </Field>
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -161,9 +122,8 @@ export function LoginForm({
                     type="button"
                     onClick={() => setShowPassword((shown) => !shown)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    // aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 flex items-center 
-                     px-3 text-slate-500"
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>

@@ -190,7 +190,6 @@ export function KpiDetailsDialog({
   unavailable: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [company, setCompany] = useState("all");
   const [customer, setCustomer] = useState("all");
   const [paymentStatus, setPaymentStatus] = useState("all");
   const [fromDate, setFromDate] = useState("");
@@ -205,7 +204,6 @@ export function KpiDetailsDialog({
     // Reset filters whenever the selected KPI opens a new record context.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSearch("");
-    setCompany("all");
     setCustomer("all");
     setPaymentStatus("all");
     setFromDate("");
@@ -219,11 +217,9 @@ export function KpiDetailsDialog({
   const allRows = useMemo(() => metric
     ? detailRows(metric, invoiceLines, plannedRecords, creditNoteRecords, collectionUsesFilteredRows)
     : [], [metric, invoiceLines, plannedRecords, creditNoteRecords, collectionUsesFilteredRows]);
-  const companies = [...new Set(allRows.map((row) => row.companyName).filter((name) => name !== "-"))].sort();
   const customers = [...new Set(allRows.map((row) => row.customerName).filter((name) => name !== "-"))].sort();
   const statuses = [...new Set(allRows.map((row) => row.paymentStatus).filter(Boolean))].sort();
   const filteredRows = allRows.filter((row) => {
-    if (company !== "all" && row.companyName !== company) return false;
     if (customer !== "all" && row.customerName !== customer) return false;
     if (paymentStatus !== "all" && row.paymentStatus !== paymentStatus) return false;
     const date = dateValue(row).slice(0, 10);
@@ -330,10 +326,6 @@ export function KpiDetailsDialog({
               className="sm:col-span-2 lg:col-span-2"
               aria-label="Search KPI records"
             />
-            <select aria-label="Filter by company" className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={company} onChange={(event) => { setCompany(event.target.value); resetPage(); }}>
-              <option value="all">All companies</option>
-              {companies.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
             <select aria-label="Filter by customer" className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={customer} onChange={(event) => { setCustomer(event.target.value); resetPage(); }}>
               <option value="all">All customers</option>
               {customers.map((name) => <option key={name} value={name}>{name}</option>)}

@@ -20,7 +20,6 @@ import { RootState } from "@/store/store";
 import { userLogoutRequest } from "@/store/actions/user-actions";
 import { logoutUser } from "@/lib/actions/users";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { getMyCompanies, switchActiveCompany } from "@/lib/actions/company-context";
 
 type HeaderUser = {
   name?: string;
@@ -40,7 +39,7 @@ const searchablePages = [
   ["Activity Log", "/admin/activity-log"], ["Email", "/admin/email"],
 ] as const;
 
-export function SiteHeader({ canViewNotifications }: { canViewNotifications: boolean }) {
+export function SiteHeader({ canViewNotifications, companyName }: { canViewNotifications: boolean; companyName: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const user = useSelector((state: RootState) => state.user.user as HeaderUser | undefined);
@@ -54,8 +53,6 @@ export function SiteHeader({ canViewNotifications }: { canViewNotifications: boo
   const userInitial = user?.name?.trim().charAt(0).toUpperCase() || "U";
   const [search, setSearch] = React.useState("");
   const [searchOpen, setSearchOpen] = React.useState(false);
-  const [companies, setCompanies] = React.useState<Array<{ id: string; name: string }>>([]);
-  const [switching, setSwitching] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const isAdmin = user?.role?.toLowerCase().includes("admin");
   const pages = searchablePages.filter(([, href]) => href === "/admin/home" || href === "/admin/notifications" || isAdmin || user?.allowedRoutes?.includes(href));
@@ -71,22 +68,14 @@ export function SiteHeader({ canViewNotifications }: { canViewNotifications: boo
     router.push(href);
   };
 
-  React.useEffect(() => {
-    getMyCompanies().then(setCompanies).catch(() => setCompanies([]));
-  }, []);
-
-  const switchCompany = async (companyId: string) => {
-    if (companyId === user?.activeCompanyId || switching) return;
-    setSwitching(true);
-    const result = await switchActiveCompany(companyId);
-    if ("success" in result && result.success) router.refresh();
-    setSwitching(false);
-  };
-
   const handleLogout = async () => {
     setIsLoggingOut(true);
-    dispatch(userLogoutRequest());
-    await logoutUser();
+    try {
+      dispatch(userLogoutRequest());
+      await logoutUser();
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -96,23 +85,7 @@ export function SiteHeader({ canViewNotifications }: { canViewNotifications: boo
 
         <Separator orientation="vertical" className="h-4" />
 
-        {/* {companies.length > 1 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" disabled={switching} className="h-9 max-w-48 rounded-xl border-border bg-card text-foreground">
-                <span className="truncate">{user?.activeCompanyName || "Company"}</span>
-                <ChevronDown className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="rounded-xl border-border bg-popover text-popover-foreground">
-              {companies.map((company) => (
-                <DropdownMenuItem key={company.id} disabled={company.id === user?.activeCompanyId || switching} onClick={() => void switchCompany(company.id)}>
-                  {company.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null} */}
+        <span className="max-w-48 truncate rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground" title={companyName}>{companyName}</span>
 
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold tracking-tight text-foreground">

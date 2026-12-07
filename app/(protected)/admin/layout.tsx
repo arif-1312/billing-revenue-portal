@@ -81,7 +81,7 @@ export default async function AdminLayout({
         className="min-w-0 bg-background transition-[margin] duration-300 ease-in-out"
       >
         <div className="sticky top-0 z-50 bg-background/95 px-3 py-2 backdrop-blur-xl sm:px-4 lg:px-6">
-          <SiteHeader canViewNotifications={await canAccess("/admin/notifications", "view")} />
+          <SiteHeader companyName={activeCompany.company.name} canViewNotifications={await canAccess("/admin/notifications", "view")} />
         </div>
 
         <div className="flex min-h-[calc(100svh-var(--header-height))] min-w-0 flex-1 flex-col">
