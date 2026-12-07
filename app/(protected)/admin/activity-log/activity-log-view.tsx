@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { SettingsCloseButton } from "@/components/ui/settings-close-button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
@@ -72,12 +73,15 @@ export function ActivityLogView({
   return (
     <Card className="rounded-2xl shadow-sm">
       <CardHeader>
-        <div className="flex flex-col gap-1">
-          <CardTitle className="text-2xl font-bold">Activity Log</CardTitle>
-          <p className="text-sm text-slate-500">
-            Every create, update, and delete, with the person who made it and
-            the values before and after.
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <CardTitle className="text-2xl font-bold">Activity Log</CardTitle>
+            <p className="text-sm text-slate-500">
+              Every create, update, and delete, with the person who made it and
+              the values before and after.
+            </p>
+          </div>
+          <SettingsCloseButton />
         </div>
       </CardHeader>
 

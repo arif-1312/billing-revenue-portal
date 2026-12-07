@@ -5,10 +5,11 @@ import { readSmtpConfig } from "./config"
 import { applicationBaseUrl } from "./links"
 import { absoluteAssetUrl } from "./layout"
 import { normalizeEmailAddress } from "./address"
-import { sendSmtpMail } from "./smtp"
+import { createSmtpSession, sendSmtpMail } from "./smtp"
 import { claimEmailJobs, recordEmailResult, recoverStaleEmailJobs, requeueOrphanNotifications } from "./queue"
 
 type ClaimedEmailJob = Awaited<ReturnType<typeof claimEmailJobs>>[number]
+let batchInProgress = false
 
 const defaultTransport: MailTransport = async (mail) => {
   const config = readSmtpConfig()
@@ -21,25 +22,42 @@ export async function processEmailBatch(options?: {
   transport?: MailTransport
   now?: Date
 }) {
+  if (batchInProgress) {
+    return { processed: 0, sent: 0, failed: 0, retrying: 0, deferred: 0 }
+  }
+
+  batchInProgress = true
   const now = options?.now ?? new Date()
   const limit = Math.min(Math.max(options?.limit ?? 10, 1), 50)
 
-  await recoverStaleEmailJobs()
-  await requeueOrphanNotifications()
+  try {
+    await recoverStaleEmailJobs()
+    await requeueOrphanNotifications()
 
-  const jobs = await claimEmailJobs(limit)
-  const counts = { processed: jobs.length, sent: 0, failed: 0, retrying: 0, deferred: 0 }
-  if (jobs.length === 0) return counts
+    const jobs = await claimEmailJobs(limit)
+    const counts = { processed: jobs.length, sent: 0, failed: 0, retrying: 0, deferred: 0 }
+    if (jobs.length === 0) return counts
 
-  for (const job of jobs) {
-    const status = await deliverOne(job, options?.transport ?? defaultTransport, now)
-    if (status === "SENT") counts.sent += 1
-    if (status === "FAILED") counts.failed += 1
-    if (status === "RETRYING") counts.retrying += 1
-    if (status === "PENDING") counts.deferred += 1
+    const smtpConfig = options?.transport ? null : readSmtpConfig()
+    const smtpSession = smtpConfig ? createSmtpSession(smtpConfig) : null
+    const transport = options?.transport ?? smtpSession?.send ?? defaultTransport
+
+    try {
+      for (const job of jobs) {
+        const status = await deliverOne(job, transport, now)
+        if (status === "SENT") counts.sent += 1
+        if (status === "FAILED") counts.failed += 1
+        if (status === "RETRYING") counts.retrying += 1
+        if (status === "PENDING") counts.deferred += 1
+      }
+
+      return counts
+    } finally {
+      await smtpSession?.close()
+    }
+  } finally {
+    batchInProgress = false
   }
-
-  return counts
 }
 
 export async function processEmailJob(

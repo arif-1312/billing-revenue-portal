@@ -82,6 +82,7 @@ export default function ContractTypeDataTable({
       data={tableData}
       columns={columns}
       title={title}
+        showCloseButton
       actions={canCreate ? (
         <Button className="bg-blue-500 hover:bg-blue-600" onClick={openCreateForm}>
           Add Contract Type

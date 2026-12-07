@@ -84,10 +84,11 @@ export default function RoleDataTable({
                 data={tableData}
                 columns={columns}
                 title={title}
+        showCloseButton
                 actions={canCreate ? <Button onClick={openCreateForm}>Add Role</Button> : actions}
             />
             <Dialog open={formMode !== null} onOpenChange={(open) => !open && closeForm()}>
-                <DialogContent scrollBody className="max-h-[90vh] sm:max-w-5xl" onInteractOutside={(event) => event.preventDefault()}>
+                <DialogContent scrollBody className="max-h-[90vh] border-border bg-background shadow-2xl sm:max-w-5xl" onInteractOutside={(event) => event.preventDefault()}>
                     <DialogHeader>
                         <DialogTitle>{formMode === "edit" ? "Edit Role" : "Add Role"}</DialogTitle>
                         <DialogDescription>
@@ -101,6 +102,7 @@ export default function RoleDataTable({
                             update={formMode === "edit"}
                             modules={modules}
                             onSuccess={handleFormSuccess}
+                            onCancel={closeForm}
                         />
                     )}
                 </DialogContent>

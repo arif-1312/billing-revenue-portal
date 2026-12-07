@@ -25,6 +25,17 @@ const POCreatePage = async () => {
   if (!canCreate) {
     redirect("/404");
   }
+  const [
+    canCreateCustomer,
+    canCreateVendor,
+    canCreateContractType,
+    canCreateServiceType,
+  ] = await Promise.all([
+    canAccess("/admin/customer", "create"),
+    canAccess("/admin/vendor", "create"),
+    canAccess("/admin/contract-type", "create"),
+    canAccess("/admin/service-type", "create"),
+  ]);
 
   return (
     <CreatePageShell
@@ -40,6 +51,10 @@ const POCreatePage = async () => {
         customers={customers as Customer[]}
         vendors={vendors as Vendor[]}
         contractDurations={contractDurations}
+        canCreateCustomer={canCreateCustomer}
+        canCreateVendor={canCreateVendor}
+        canCreateContractType={canCreateContractType}
+        canCreateServiceType={canCreateServiceType}
       />
     </CreatePageShell>
   );

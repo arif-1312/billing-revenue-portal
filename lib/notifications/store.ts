@@ -114,7 +114,43 @@ export async function persistDrafts(drafts: NotificationDraft[]) {
     })
   }
 
-  const stored = fresh.length > 0 ? await findByKeys(keys) : existing
+  // Activate currently relevant state notifications that were stored before
+  // their event type became email-eligible. Historical events are not scanned
+  // here; only drafts still produced by the current state are considered.
+  const emailRefreshDrafts = pending.filter(
+    (draft) =>
+      existingKeys.has(draft.dedupeKey) &&
+      emailIntentFor(draft.eventType).emailEligible,
+  )
+  const refreshGroups = new Map<string, string[]>()
+  for (const draft of emailRefreshDrafts) {
+    const group = refreshGroups.get(draft.eventType) ?? []
+    group.push(draft.dedupeKey)
+    refreshGroups.set(draft.eventType, group)
+  }
+
+  const refreshedKeys = new Set<string>()
+  for (const [eventType, eventKeys] of refreshGroups) {
+    const refreshed = await prisma.notification.updateMany({
+      where: {
+        dedupeKey: { in: eventKeys },
+        emailEligible: false,
+        emailStatus: "NOT_APPLICABLE",
+      },
+      data: {
+        emailEligible: true,
+        emailStatus: "PENDING",
+        emailTemplateKey: eventType.toLowerCase(),
+      },
+    })
+    if (refreshed.count > 0) {
+      eventKeys.forEach((key) => refreshedKeys.add(key))
+    }
+  }
+
+  const stored = fresh.length > 0 || refreshedKeys.size > 0
+    ? await findByKeys(keys)
+    : existing
   const stateKeys = new Set(
     pending.filter((draft) => draft.kind === "STATE").map((draft) => draft.dedupeKey),
   )
@@ -124,9 +160,10 @@ export async function persistDrafts(drafts: NotificationDraft[]) {
   )
 
   await attachReceipts(attachRows)
+  const emailQueueKeys = new Set([...freshKeys, ...refreshedKeys])
   await enqueueNotificationEmails(
     stored
-      .filter((row) => freshKeys.has(row.dedupeKey))
+      .filter((row) => emailQueueKeys.has(row.dedupeKey) && row.emailEligible)
       .map((row) => ({
         id: row.id,
         dedupeKey: row.dedupeKey,

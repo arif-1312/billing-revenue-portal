@@ -122,7 +122,7 @@ export async function getRoles() {
 
   return await prisma.role.findMany({
     orderBy: {
-      createdAt: 'desc'
+      name: 'asc'
     },
     include: {
       roleModules: true

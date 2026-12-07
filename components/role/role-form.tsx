@@ -5,7 +5,7 @@ import { useForm, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, ArrowRight } from "lucide-react";
+import { Loader2, ArrowRight, ShieldCheck, RotateCcw, X } from "lucide-react";
 import { Status } from "@prisma/client";
 import { z } from "zod";
 
@@ -86,11 +86,13 @@ const RoleForm = ({
   update = false,
   modules,
   onSuccess,
+  onCancel,
 }: {
   data?: RoleFormData;
   update: boolean;
   modules: Module[];
   onSuccess?: () => void;
+  onCancel?: () => void;
 }) => {
   const router = useRouter();
   const id = data?.id;
@@ -104,6 +106,10 @@ const RoleForm = ({
   const [isPending, startTransition] = React.useTransition();
   const [selectedModules, setSelectedModules] = React.useState<RoleModulePermission[]>(
     update ? (data?.roleModules ?? []) : [],
+  );
+  const initialModules = React.useMemo(
+    () => (update ? (data?.roleModules ?? []).map((permission) => ({ ...permission })) : []),
+    [data?.roleModules, update],
   );
 
   if (!isHydrated) {
@@ -133,9 +139,14 @@ const RoleForm = ({
     });
   };
 
+  const resetChanges = () => {
+    form.reset(data || roleDefaultValues);
+    setSelectedModules(initialModules.map((permission) => ({ ...permission })));
+  };
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
         <ThemedFormSection
           title="Role Details"
           
@@ -206,11 +217,13 @@ const RoleForm = ({
           title="Permissions Matrix"
           description="Choose which modules this role can view, create, edit, and delete."
         >
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-medium text-muted-foreground">{modules.length} modules available</p>
+            <div className="flex gap-2">
             <Button
               type="button"
               variant="outline"
-              className="border-sky-100"
+              className="border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
               onClick={() =>
                 setSelectedModules(
                   modules.flatMap((module) =>
@@ -224,13 +237,15 @@ const RoleForm = ({
             <Button
               type="button"
               variant="outline"
-              className="border-sky-100"
+              className="border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
               onClick={() => setSelectedModules([])}
             >
               Clear all
             </Button>
+            </div>
           </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="max-h-[min(48vh,34rem)] overflow-y-auto overscroll-contain pr-1">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {modules.map((module) => {
               const moduleId = module.id ?? "";
               const selected = selectedModules.find(
@@ -240,21 +255,29 @@ const RoleForm = ({
               return (
                 <div
                   key={moduleId || module.name}
-                  className="rounded-2xl border border-sky-100 bg-white/85 p-4 shadow-[0_16px_36px_-28px_rgba(14,165,233,0.32)]"
+                  className="rounded-xl border border-border bg-gradient-to-br from-card to-muted/30 p-4 shadow-sm transition-colors hover:border-primary/40"
                 >
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <div className="text-left text-base font-semibold text-slate-900">
-                      {module.name}
+                  <div className="mb-4 flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+                        <ShieldCheck className="size-[18px]" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-semibold text-foreground sm:text-base">{module.name}</h3>
+                        <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{module.description || "Manage access for this module."}</p>
+                      </div>
                     </div>
-                    <label className="flex items-center gap-2 text-sm text-slate-600">
+                    <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-border bg-background/70 px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40">
                       <input
                         type="checkbox"
                         className={themedCheckboxClassName}
                         checked={hasEveryPermission(selected)}
+                        aria-label={`All permissions for ${module.name}`}
                         onChange={() => {
                           setSelectedModules((prev) => {
+                            const current = prev.find((item) => item.moduleId === moduleId);
                             const rest = prev.filter((item) => item.moduleId !== moduleId);
-                            return hasEveryPermission(selected)
+                            return hasEveryPermission(current)
                               ? rest
                               : [...rest, fullPermission(moduleId)];
                           });
@@ -264,18 +287,19 @@ const RoleForm = ({
                     </label>
                   </div>
 
-                  <div className="flex flex-wrap gap-3 text-sm text-slate-700">
+                  <div className="grid grid-cols-2 gap-2 text-sm text-foreground">
                     {PERMISSION_KEYS.map((key) => {
                       const permission = key.slice(3).toLowerCase();
 
                       return (
                         <label
                           key={permission}
-                          className="flex items-center gap-2 rounded-full border border-sky-100 bg-sky-50/60 px-3 py-1.5"
+                          className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2 font-medium capitalize transition-colors hover:border-primary/40 hover:bg-accent has-[:checked]:border-primary/50 has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                         >
                           <input
                             type="checkbox"
                             className={themedCheckboxClassName}
+                            aria-label={`${permission} ${module.name}`}
                             checked={selected?.[key] || false}
                             onChange={() => {
                               setSelectedModules((prev) => {
@@ -313,16 +337,23 @@ const RoleForm = ({
               );
             })}
           </div>
+          </div>
         </ThemedFormSection>
 
-        <div className="flex gap-3">
+        <div className="sticky bottom-0 -mx-5 flex flex-col-reverse gap-2 border-t border-border bg-card/95 px-5 py-4 backdrop-blur sm:-mx-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" onClick={resetChanges} disabled={isPending}>
+              <RotateCcw className="size-4" /> Reset
+            </Button>
+            {onCancel && <Button type="button" variant="ghost" onClick={onCancel} disabled={isPending}><X className="size-4" /> Cancel</Button>}
+          </div>
           <Button type="submit" disabled={isPending} className={themedSubmitButtonClassName}>
             {isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <ArrowRight className="h-4 w-4" />
             )}
-            Save Role
+            {update ? "Save Changes" : "Create Role"}
           </Button>
         </div>
       </form>

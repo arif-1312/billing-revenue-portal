@@ -9,6 +9,7 @@ import { requirePermission, type PermissionRule } from "@/lib/rbac";
 import { fingerprint } from "@/lib/notifications/model";
 import { safePublishSystem } from "@/lib/notifications/publish";
 import { getActiveCompanyContext } from "@/lib/company-context";
+import { companyWithSharedDefaults } from "@/lib/company-scope";
 
 const customerReaders: PermissionRule[] = [
   { route: "/admin/revenue", action: "view" },
@@ -75,14 +76,17 @@ export async function getCustomers() {
   if (!company) return [];
 
   return await prisma.customer.findMany({
-    where: { companyId: company.companyId },
+    where: companyWithSharedDefaults(company.companyId),
     orderBy: {
       createdAt: 'desc'
     },
   })
 }
 
-export async function createCustomer(data: Customer) {
+export async function createCustomer(
+  data: Customer,
+  options: { revalidate?: boolean } = {},
+) {
 
   try {
     const access = await requirePermission("/admin/customer", "create");
@@ -116,12 +120,15 @@ export async function createCustomer(data: Customer) {
       ]),
     })
 
-    revalidatePath("/admin/customer");
-    revalidatePath("/admin/customer/create");
+    if (options.revalidate !== false) {
+      revalidatePath("/admin/customer");
+      revalidatePath("/admin/customer/create");
+    }
 
     return {
       success: true,
-      message: "Customer created successfully"
+      message: "Customer created successfully",
+      customerId: created.id,
     }
 
   } catch (error) {

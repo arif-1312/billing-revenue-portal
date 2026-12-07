@@ -85,6 +85,7 @@ export default function RevenueDataTable({
         tableWidth="content"
         title={title}
         actions={actions}
+        showCloseButton
         toolbar={(filteredRows) => (
           <RevenueExcelActions
             canCreate={canCreate}

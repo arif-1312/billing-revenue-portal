@@ -112,7 +112,7 @@ describe("email planning", () => {
     expect(paused).toHaveLength(0)
   })
 
-  it("does not email system, invoice, or payment alerts", () => {
+  it("does not queue an alert explicitly marked email-ineligible", () => {
     const jobs = planEmailJobs({
       notifications: [{
         ...purchaseOrder,

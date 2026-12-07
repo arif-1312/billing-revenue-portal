@@ -38,25 +38,25 @@ const formatCurrency = (value?: number | null) =>
   }).format(Number(value ?? 0));
 
 const surfaceClassName =
-  "rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5";
+  "rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5";
 
 const metricTone = {
   teal: {
-    border: "border-blue-200",
-    bg: "bg-blue-50",
-    text: "text-blue-700",
-    bar: "bg-blue-600",
+    border: "border-primary/30",
+    bg: "bg-primary/10",
+    text: "text-primary",
+    bar: "bg-primary",
   },
   emerald: {
-    border: "border-emerald-200",
-    bg: "bg-emerald-50",
-    text: "text-emerald-700",
+    border: "border-emerald-500/30",
+    bg: "bg-emerald-500/10",
+    text: "text-emerald-700 dark:text-emerald-300",
     bar: "bg-emerald-500",
   },
   rose: {
-    border: "border-amber-200",
-    bg: "bg-amber-50",
-    text: "text-amber-700",
+    border: "border-amber-500/30",
+    bg: "bg-amber-500/10",
+    text: "text-amber-700 dark:text-amber-300",
     bar: "bg-amber-500",
   },
 };
@@ -66,10 +66,10 @@ const StatusBadge = ({ value }: { value?: string | null }) => {
 
   const tone =
     normalized === "yes" || normalized === "received" || normalized === "live"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
       : normalized === "partial" || normalized === "pending"
-        ? "border-amber-200 bg-amber-50 text-amber-700"
-        : "border-zinc-200 bg-zinc-100 text-zinc-700";
+        ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+        : "border-border bg-muted text-muted-foreground";
 
   return (
     <span
@@ -82,9 +82,9 @@ const StatusBadge = ({ value }: { value?: string | null }) => {
 
 const Detail = ({ label, value }: { label: string; value?: ReactNode }) => {
   return (
-    <div className="grid grid-cols-[minmax(110px,0.55fr)_1fr] gap-4 border-b border-zinc-100 py-3 text-sm last:border-none">
-      <span className="font-medium text-zinc-500">{label}</span>
-      <span className="text-right font-medium text-zinc-900">{value || "-"}</span>
+    <div className="grid grid-cols-1 gap-1 border-b border-border py-3 text-sm last:border-none sm:grid-cols-[minmax(140px,0.8fr)_1fr] sm:items-center sm:gap-4">
+      <span className="font-medium text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-words font-medium text-foreground sm:text-right">{value || "-"}</span>
     </div>
   );
 };
@@ -99,9 +99,9 @@ const Panel = ({
   return (
     <section className={surfaceClassName}>
       {title ? (
-        <div className="mb-4 flex items-center gap-3 border-b border-zinc-100 pb-3">
-          <span className="h-5 w-1 rounded-full bg-teal-500" />
-          <h2 className="text-base font-semibold text-zinc-900">{title}</h2>
+        <div className="mb-4 flex items-center gap-3 border-b border-border pb-3">
+          <span className="h-5 w-1 rounded-full bg-primary" />
+          <h2 className="text-base font-semibold text-foreground">{title}</h2>
         </div>
       ) : null}
       {children}
@@ -135,17 +135,17 @@ export default async function PurchaseOrderViewPage({ params }: Props) {
 
   return (
     <div className="space-y-6">
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="h-1 bg-blue-600" />
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <div className="h-1 bg-primary" />
         <div className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Revenue Record
             </p>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
               Revenue Details
             </h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               PO {po.customerPONumber || "-"} - {po.customer?.companyName || "Company not set"}
             </p>
           </div>
@@ -153,7 +153,7 @@ export default async function PurchaseOrderViewPage({ params }: Props) {
           <Button
             asChild
             variant="outline"
-            className="h-9 rounded-lg border-slate-200 bg-white text-slate-700 shadow-sm hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+            className="h-9 rounded-lg border-border bg-background text-foreground shadow-sm hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
           >
             <Link href="/admin/revenue">
               <ArrowLeft className="size-4" />
@@ -189,13 +189,13 @@ export default async function PurchaseOrderViewPage({ params }: Props) {
           return (
             <div
               key={item.label}
-              className={`overflow-hidden rounded-xl border ${item.tone.border} bg-white shadow-sm`}
+              className={`overflow-hidden rounded-xl border ${item.tone.border} bg-card shadow-sm`}
             >
               <div className={`h-1 ${item.tone.bar}`} />
               <div className="flex items-start justify-between gap-4 p-4 sm:p-5">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-zinc-500">{item.label}</p>
-                  <p className="mt-2 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+                  <p className="text-sm font-medium text-muted-foreground">{item.label}</p>
+                  <p className="mt-2 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                     {rupee}
                     {formatCurrency(item.value)}
                   </p>
@@ -241,9 +241,9 @@ export default async function PurchaseOrderViewPage({ params }: Props) {
         </Panel>
       </div>
 
-      <Panel title="Company">
+      <Panel title="Customer">
         <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
-          <Detail label="Company" value={po.customer?.companyName} />
+          <Detail label="Company name" value={po.customer?.companyName} />
           <Detail
             label="Name"
             value={
@@ -259,11 +259,11 @@ export default async function PurchaseOrderViewPage({ params }: Props) {
 
       <Panel title="Billing Cycles">
         {billingCycles.length ? (
-          <div className="overflow-hidden rounded-xl border border-zinc-200">
+          <div className="overflow-hidden rounded-xl border border-border">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1080px] text-sm">
                 <thead>
-                  <tr className="border-b border-zinc-200 bg-zinc-50 text-zinc-600">
+                  <tr className="border-b border-border bg-muted text-muted-foreground">
                     <th className="p-3 text-left font-semibold">#</th>
                     <th className="p-3 text-left font-semibold">Month</th>
                     <th className="p-3 text-left font-semibold">Invoice</th>
@@ -276,37 +276,37 @@ export default async function PurchaseOrderViewPage({ params }: Props) {
                     <th className="p-3 text-left font-semibold">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100 bg-white">
+                <tbody className="divide-y divide-border bg-card">
                   {billingCycles.map((bc, index) => {
                     const invoiceAmount = Number(bc.invoiceAmount || 0);
                     const pendingAmount =
                       invoiceAmount - Number(bc.collectedAmount || 0);
 
                     return (
-                      <tr key={bc.id} className="transition-colors hover:bg-blue-50/40">
-                        <td className="p-3 text-zinc-500">{index + 1}</td>
-                        <td className="p-3 font-medium text-zinc-900">
+                      <tr key={bc.id} className="transition-colors hover:bg-accent/50">
+                        <td className="p-3 text-muted-foreground">{index + 1}</td>
+                        <td className="p-3 font-medium text-foreground">
                           {bc.invoiceDate
                             ? moment(bc.invoiceDate).format("MMMM YYYY")
                             : "-"}
                         </td>
-                        <td className="p-3 text-zinc-700">{bc.invoiceNumber || "-"}</td>
-                        <td className="p-3 text-right font-medium text-zinc-900">
+                        <td className="p-3 text-foreground">{bc.invoiceNumber || "-"}</td>
+                        <td className="p-3 text-right font-medium text-foreground">
                           {rupee}
                           {formatCurrency(invoiceAmount)}
                         </td>
-                        <td className="p-3 text-right font-medium text-emerald-700">
+                        <td className="p-3 text-right font-medium text-emerald-700 dark:text-emerald-300">
                           {rupee}
                           {formatCurrency(bc.collectedAmount)}
                         </td>
-                        <td className="p-3 text-right font-medium text-rose-700">
+                        <td className="p-3 text-right font-medium text-rose-700 dark:text-rose-300">
                           {rupee}
                           {formatCurrency(pendingAmount)}
                         </td>
-                        <td className="p-3 text-zinc-700">
+                        <td className="p-3 text-foreground">
                           {formatStoredDate(bc.invoiceDate)}
                         </td>
-                        <td className="p-3 text-zinc-700">
+                        <td className="p-3 text-foreground">
                           {bc.payments && bc.payments.length > 0
                             ? bc.payments.map((payment) => (
                                 <span key={`${payment.receivedDate}-${payment.amount}`} className="block">
@@ -318,7 +318,7 @@ export default async function PurchaseOrderViewPage({ params }: Props) {
                               ))
                             : formatStoredDate(bc.paymentReceivedDate)}
                         </td>
-                        <td className="p-3 text-zinc-700">
+                        <td className="p-3 text-foreground">
                           {formatStoredDate(bc.paymentDueDate)}
                         </td>
                         <td className="p-3">
@@ -332,7 +332,7 @@ export default async function PurchaseOrderViewPage({ params }: Props) {
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-4 py-8 text-center text-sm text-zinc-500">
+          <div className="rounded-xl border border-dashed border-border bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground">
             No billing cycles found.
           </div>
         )}

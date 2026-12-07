@@ -82,6 +82,7 @@ export default function UserDataTable({
                 data={tableData}
                 columns={columns}
                 title={title}
+        showCloseButton
                 actions={canCreate ? <Button onClick={openCreateForm}>Add User</Button> : actions}
             />
             <Dialog open={formMode !== null} onOpenChange={(open) => !open && closeForm()}>

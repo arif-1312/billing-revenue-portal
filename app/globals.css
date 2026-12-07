@@ -60,12 +60,12 @@
   --secondary: #F1F5F9;
   --secondary-foreground: #17365D;
   --muted: #F1F5F9;
-  --muted-foreground: #64748B;
+  --muted-foreground: #526174;
   --accent: #EAF3FC;
   --accent-foreground: #17365D;
   --destructive: #DC4545;
-  --border: #E2E8F0;
-  --input: #E2E8F0;
+  --border: #CBD5E1;
+  --input: #CBD5E1;
   --ring: #1976D2;
   --chart-1: #1976D2;
   --chart-2: #15966A;
@@ -310,20 +310,27 @@
   }
 
   [data-slot="table-head"] {
-    background: rgb(248 250 252 / 0.92);
-    color: rgb(71 85 105);
+    background: rgb(241 245 249 / 0.96);
+    color: rgb(51 65 85);
     font-size: 0.7rem;
     font-weight: 650;
     letter-spacing: 0.035em;
   }
 
   [data-slot="table-cell"] {
-    border-color: rgb(241 245 249);
+    border-color: rgb(226 232 240);
   }
 
   button[data-slot="button"] {
     border-radius: 0.625rem;
   }
+}
+
+/* Keep secondary labels readable against light cards and form surfaces. */
+:root:not(.dark) [class*="text-slate-400"],
+:root:not(.dark) [class*="text-gray-400"],
+:root:not(.dark) [class*="text-zinc-400"] {
+  color: #526174 !important;
 }
 
 @layer utilities {

@@ -6,6 +6,7 @@ import { serviceTypeSchema } from "../validators";
 import { formatError } from "../utils";
 import { requirePermission, type PermissionRule } from "@/lib/rbac";
 import { getActiveCompanyContext } from "@/lib/company-context";
+import { companyWithSharedDefaults } from "@/lib/company-scope";
 
 const revenueReaders: PermissionRule[] = [
   { route: "/admin/revenue", action: "view" },
@@ -38,7 +39,7 @@ export async function getServiceTypes() {
   if (!company) return [];
 
   return await prisma.serviceType.findMany({
-    where: { companyId: company.companyId },
+    where: companyWithSharedDefaults(company.companyId),
     orderBy: {
       createdAt: 'desc'
     },
@@ -58,13 +59,15 @@ export async function createServiceType(data: Role) {
     const company = await getActiveCompanyContext();
     if (!company) return { success: false, message: "Unauthorized" };
 
-    await prisma.serviceType.create({
-      data: { ...payload, companyId: company.companyId }
+    const createdServiceType = await prisma.serviceType.create({
+      data: { ...payload, companyId: company.companyId },
+      select: { id: true },
     })
 
     return {
       success: true,
-      message: "service type created successfully"
+      message: "service type created successfully",
+      serviceTypeId: createdServiceType.id,
     }
 
   } catch (error) {

@@ -11,9 +11,8 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import moment from "moment";
-import { ArrowRight, CalendarIcon, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { z } from "zod";
 import { OrderType, Status } from "@prisma/client";
 
@@ -27,8 +26,6 @@ import {
   FormControl,
   FormMessage,
 } from "@/components/ui/form";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { Calendar } from "../ui/calendar";
 import {
   Select,
   SelectContent,
@@ -48,7 +45,8 @@ import {
   themedSubmitButtonClassName,
 } from "../ui/form-theme";
 import { FormHydrationFallback } from "../ui/form-hydration-fallback";
-import { cn } from "@/lib/utils";
+import DatePicker from "@/components/DatePicker";
+import { fromDatePickerValue, toDatePickerValue } from "@/lib/date-picker-utils";
 import { projectSchema } from "@/lib/validators";
 import { plDefaultValues } from "@/lib/constants";
 import { BillingPlan, Company, Project as ProjectType } from "@/types";
@@ -61,13 +59,6 @@ import {
 import { useHydrated } from "@/hooks/use-hydrated";
 
 type ProjectFormValues = z.output<typeof projectSchema>;
-
-const dateButtonClassName = (hasValue?: boolean) =>
-  cn(
-    themedSelectTriggerClassName,
-    "justify-start text-left font-normal",
-    !hasValue && "text-muted-foreground",
-  );
 
 type BillingCycleSeed = {
   id?: string;
@@ -350,39 +341,16 @@ const PLForm = ({
                   name="startDate"
                   render={({ field }) => (
                     <FormItem className={themedFieldClassName}>
-                      <FormLabel className={themedLabelClassName}>
-                        Start Date
-                      </FormLabel>
                       <FormControl>
-                        <Popover>
-                          <PopoverTrigger disabled={update} asChild>
-                            <Button
-                              variant="outline"
-                              className={dateButtonClassName(!!field.value)}
-                            >
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent
-                            align="start"
-                            avoidCollisions={false}
-                            className="w-auto p-0"
-                            side="bottom"
-                            sideOffset={8}
-                          >
-                            <Calendar
-                              mode="single"
-                              selected={field.value as Date}
-                              onSelect={(date) => field.onChange(date)}
-                              disabled={update}
-                            />
-                          </PopoverContent>
-                        </Popover>
+                      <DatePicker
+                        name={field.name}
+                        label="Start Date"
+                        value={toDatePickerValue(field.value)}
+                        onChange={(value) => field.onChange(fromDatePickerValue(value) ?? undefined)}
+                        disabled={update}
+                        labelClassName={themedLabelClassName}
+                        triggerClassName={themedSelectTriggerClassName}
+                      />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -394,39 +362,16 @@ const PLForm = ({
                   name="endDate"
                   render={({ field }) => (
                     <FormItem className={themedFieldClassName}>
-                      <FormLabel className={themedLabelClassName}>
-                        End Date
-                      </FormLabel>
                       <FormControl>
-                        <Popover>
-                          <PopoverTrigger disabled={update} asChild>
-                            <Button
-                              variant="outline"
-                              className={dateButtonClassName(!!field.value)}
-                            >
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent
-                            align="start"
-                            avoidCollisions={false}
-                            className="w-auto p-0"
-                            side="bottom"
-                            sideOffset={8}
-                          >
-                            <Calendar
-                              mode="single"
-                              selected={field.value as Date}
-                              onSelect={field.onChange}
-                              disabled={update}
-                            />
-                          </PopoverContent>
-                        </Popover>
+                      <DatePicker
+                        name={field.name}
+                        label="End Date"
+                        value={toDatePickerValue(field.value)}
+                        onChange={(value) => field.onChange(fromDatePickerValue(value) ?? undefined)}
+                        disabled={update}
+                        labelClassName={themedLabelClassName}
+                        triggerClassName={themedSelectTriggerClassName}
+                      />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

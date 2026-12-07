@@ -55,6 +55,7 @@ export default function CreditNoteDataTable({
       data={tableData}
       columns={columns}
       title={title}
+        showCloseButton
       actions={actions}
     />
   );

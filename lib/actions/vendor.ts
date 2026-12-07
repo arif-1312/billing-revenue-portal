@@ -9,6 +9,7 @@ import { formatError } from "../utils";
 import { vendorSchema } from "../validators";
 import { requirePermission, type PermissionRule } from "@/lib/rbac";
 import { getActiveCompanyContext } from "@/lib/company-context";
+import { companyWithSharedDefaults } from "@/lib/company-scope";
 
 const vendorReaders: PermissionRule[] = [
   { route: "/admin/revenue", action: "view" },
@@ -50,12 +51,13 @@ type VendorCountRecord = {
 
 type VendorDelegate = {
   findMany(args: {
-    where: { companyId: string };
+    where: { OR: Array<{ companyId: string | null }> };
     orderBy: { createdAt: "desc" };
   }): Promise<VendorRecord[]>;
   create(args: {
-    data: VendorPayload;
-  }): Promise<unknown>;
+    data: VendorPayload & { companyId: string };
+    select: { id: true };
+  }): Promise<{ id: string }>;
   findFirst(args: {
     where: { id: string; companyId: string };
   }): Promise<VendorRecord | null>;
@@ -200,7 +202,7 @@ async function findVendorsWithSql(companyId: string) {
       "createdAt",
       "updatedAt"
     FROM "Vendor"
-    WHERE "companyId" = ${companyId}
+    WHERE "companyId" = ${companyId} OR "companyId" IS NULL
     ORDER BY "createdAt" DESC
   `;
 }
@@ -239,7 +241,7 @@ async function findVendorByIdWithSql(id: string, companyId: string) {
 }
 
 async function createVendorWithSql(payload: VendorPayload, companyId: string) {
-  await prisma.$executeRaw`
+  const created = await prisma.$queryRaw<Array<{ id: string }>>`
     INSERT INTO "Vendor" (
       "vendorCode",
       "companyId",
@@ -283,7 +285,12 @@ async function createVendorWithSql(payload: VendorPayload, companyId: string) {
       ${payload.remark},
       NOW()
     )
+    RETURNING "id"
   `;
+
+  const vendorId = created[0]?.id;
+  if (!vendorId) throw new Error("Vendor could not be created");
+  return vendorId;
 }
 
 async function updateVendorWithSql(payload: VendorPayload, id: string, companyId: string) {
@@ -354,7 +361,7 @@ export async function getVendors() {
 
   if (vendorDelegate) {
     const records = await vendorDelegate.findMany({
-      where: { companyId: company.companyId },
+      where: companyWithSharedDefaults(company.companyId),
       orderBy: {
         createdAt: "desc",
       },
@@ -386,12 +393,15 @@ export async function createVendor(data: Vendor) {
     if (!company) return { success: false, message: "Unauthorized" };
     const vendorDelegate = getVendorDelegate();
 
+    let vendorId: string;
     if (vendorDelegate) {
-      await vendorDelegate.create({
+      const created = await vendorDelegate.create({
         data: { ...payload, companyId: company.companyId },
+        select: { id: true },
       });
+      vendorId = created.id;
     } else {
-      await createVendorWithSql(payload, company.companyId);
+      vendorId = await createVendorWithSql(payload, company.companyId);
     }
 
     revalidateVendorPaths();
@@ -399,6 +409,7 @@ export async function createVendor(data: Vendor) {
     return {
       success: true,
       message: "Vendor created successfully",
+      vendorId,
     };
   } catch (error) {
     return {

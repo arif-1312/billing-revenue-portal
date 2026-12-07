@@ -119,12 +119,16 @@ export async function attemptDelivery(input: {
       now: input.now,
     })
   } catch (error) {
+    const errorMessage = sanitizeEmailError(error)
+    const authenticationThrottled =
+      /454[- ]4\.7\.0\s+Too many login attempts/i.test(errorMessage)
+
     return deliveryOutcome({
       attemptCount: input.job.attemptCount,
       maxAttempts: input.job.maxAttempts,
-      result: classifyDeliveryError(error),
+      result: authenticationThrottled ? "deferred" : classifyDeliveryError(error),
       now: input.now,
-      error: sanitizeEmailError(error),
+      error: errorMessage,
     })
   }
 }

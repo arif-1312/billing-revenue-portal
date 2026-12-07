@@ -65,7 +65,7 @@ export default async function AdminLayout({
 
   return (
     <SidebarProvider
-      defaultOpen={true}
+      defaultOpen={false}
       className="group/sidebar"
       style={
         {

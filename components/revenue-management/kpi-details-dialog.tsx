@@ -6,6 +6,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import DatePicker from "@/components/DatePicker";
 import type { BillingInvoiceLine, DashboardKpiDetailRecord } from "@/lib/actions/dashboard";
 import { downloadCsv, formatInr } from "@/lib/revenue-metrics";
 
@@ -333,9 +334,23 @@ export function KpiDetailsDialog({
               <option value="all">All payment statuses</option>
               {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
             </select>
-            <div className="flex gap-2">
-              <Input type="date" aria-label="From record date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); resetPage(); }} />
-              <Input type="date" aria-label="To record date" value={toDate} onChange={(event) => { setToDate(event.target.value); resetPage(); }} />
+            <div className="grid min-w-0 grid-cols-2 gap-2 sm:col-span-2 lg:col-span-2">
+              <DatePicker
+                label="From record date"
+                labelClassName="sr-only"
+                placeholder="From date"
+                value={fromDate}
+                onChange={(date) => { setFromDate(date); resetPage(); }}
+                triggerClassName="h-9 px-2 text-xs"
+              />
+              <DatePicker
+                label="To record date"
+                labelClassName="sr-only"
+                placeholder="To date"
+                value={toDate}
+                onChange={(date) => { setToDate(date); resetPage(); }}
+                triggerClassName="h-9 px-2 text-xs"
+              />
             </div>
           </div>
 

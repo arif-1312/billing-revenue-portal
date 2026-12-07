@@ -40,9 +40,7 @@ export function LoginForm({
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
 
     const user = identifier.trim();
-    const pass = password.trim();
-
-    if (!user || !pass || !companyId) {
+    if (!user || !password || !companyId) {
       event.preventDefault();
       setValidationError(!companyId ? "Select your company to continue." : "Username/email and password are required.");
       return;
@@ -124,9 +122,8 @@ export function LoginForm({
                     type="button"
                     onClick={() => setShowPassword((shown) => !shown)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    // aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 flex items-center 
-                     px-3 text-slate-500"
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>

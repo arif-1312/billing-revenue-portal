@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { SettingsCloseButton } from "@/components/ui/settings-close-button"
 import { Input } from "@/components/ui/input"
 import {
   deleteNotification,
@@ -37,6 +38,8 @@ const selectClassName =
 
 export function NotificationCentre(data: NotificationCentreData) {
   const router = useRouter()
+  const [query, setQuery] = useState(data.q)
+  const [sort, setSort] = useState<NotificationSort>(data.sort)
   const [error, setError] = useState("")
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [markingAll, setMarkingAll] = useState(false)
@@ -44,9 +47,37 @@ export function NotificationCentre(data: NotificationCentreData) {
   const from = data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1
   const to = Math.min(data.page * data.pageSize, data.total)
   const filters = {
-    q: data.q,
+    q: query,
     bucket: data.bucket,
-    sort: data.sort,
+    sort,
+  }
+
+  useEffect(() => {
+    const queryChanged = query.trim() !== data.q
+    const sortChanged = sort !== data.sort
+    if (!queryChanged && !sortChanged) return
+
+    const timer = window.setTimeout(
+      () => {
+        router.replace(
+          centreHref({
+            q: query,
+            bucket: data.bucket,
+            sort,
+            page: 1,
+          }),
+        )
+      },
+      sortChanged ? 0 : 300,
+    )
+
+    return () => window.clearTimeout(timer)
+  }, [data.bucket, data.q, data.sort, query, router, sort])
+
+  function applyFilters() {
+    router.replace(
+      centreHref({ q: query, bucket: data.bucket, sort, page: 1 }),
+    )
   }
 
   async function onRead(id: string) {
@@ -99,15 +130,18 @@ export function NotificationCentre(data: NotificationCentreData) {
               : `${data.unreadCount} unread notifications`}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="border-sky-100"
-          disabled={data.unreadCount === 0 || markingAll}
-          onClick={() => void onReadAll()}
-        >
-          Mark all as read
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="border-sky-100"
+            disabled={data.unreadCount === 0 || markingAll}
+            onClick={() => void onReadAll()}
+          >
+            Mark all as read
+          </Button>
+          <SettingsCloseButton onClose={() => router.push("/admin/home")} />
+        </div>
       </header>
 
       <div className="md:flex">
@@ -117,10 +151,15 @@ export function NotificationCentre(data: NotificationCentreData) {
         >
           {BUCKETS.map((item) => {
             const active = data.bucket === item.id
+            const href = centreHref({ ...filters, bucket: item.id, page: 1 })
             return (
               <Link
                 key={item.id}
-                href={centreHref({ ...filters, bucket: item.id, page: 1 })}
+                href={href}
+                onClick={(event) => {
+                  event.preventDefault()
+                  router.replace(href)
+                }}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm md:w-full",
@@ -140,30 +179,24 @@ export function NotificationCentre(data: NotificationCentreData) {
 
         <div className="min-w-0 flex-1">
           <form
-            key={`${data.q}|${data.sort}|${data.bucket}`}
             className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:px-5 lg:flex-row lg:flex-wrap lg:items-center"
             onSubmit={(event) => {
               event.preventDefault()
-              const form = new FormData(event.currentTarget)
-              const next = {
-                q: String(form.get("q") ?? ""),
-                bucket: data.bucket,
-                sort: String(form.get("sort") ?? "newest") as NotificationSort,
-                page: 1,
-              }
-              router.push(centreHref(next))
+              applyFilters()
             }}
           >
             <Input
               name="q"
-              defaultValue={data.q}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
               placeholder="Search title, customer, invoice, or PO"
               aria-label="Search notifications"
               className="max-w-md border-sky-100"
             />
             <select
               name="sort"
-              defaultValue={data.sort}
+              value={sort}
+              onChange={(event) => setSort(event.target.value as NotificationSort)}
               aria-label="Sort"
               className={selectClassName}
             >
@@ -171,9 +204,6 @@ export function NotificationCentre(data: NotificationCentreData) {
               <option value="oldest">Oldest</option>
               <option value="priority">Priority</option>
             </select>
-            <Button type="submit" variant="outline" className="border-sky-100">
-              Apply
-            </Button>
           </form>
 
           {error ? (
@@ -229,6 +259,10 @@ export function NotificationCentre(data: NotificationCentreData) {
               >
                 <Link
                   href={centreHref({ ...filters, page: Math.max(1, data.page - 1) })}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    router.replace(centreHref({ ...filters, page: Math.max(1, data.page - 1) }))
+                  }}
                   aria-label="Previous page"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -245,6 +279,10 @@ export function NotificationCentre(data: NotificationCentreData) {
               >
                 <Link
                   href={centreHref({ ...filters, page: Math.min(pageCount, data.page + 1) })}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    router.replace(centreHref({ ...filters, page: Math.min(pageCount, data.page + 1) }))
+                  }}
                   aria-label="Next page"
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -260,7 +298,10 @@ export function NotificationCentre(data: NotificationCentreData) {
 
 export function NotificationCentreError({ message }: { message: string }) {
   return (
-    <section className="rounded-2xl border border-sky-100 bg-white px-6 py-16 text-center shadow-sm">
+    <section className="rounded-2xl border border-sky-100 bg-white px-6 py-8 text-center shadow-sm">
+      <div className="flex justify-end">
+        <SettingsCloseButton />
+      </div>
       <h1 className="text-lg font-semibold text-slate-900">Notification centre</h1>
       <p className="mt-2 text-sm text-slate-600">{message}</p>
     </section>

@@ -173,7 +173,7 @@ export function ManagementReport({
   const totals = sumRecords(filtered);
   const usingRows = selectedStatuses.length > 0 || (crossFilter != null && crossFilter.kind !== "month");
   const billedGross = totals.billed;
-    const creditNoteAmount = creditNotes?.amount ?? 0;
+  const creditNoteAmount = creditNotes?.amount ?? 0;
   const netBilled = billedGross - creditNoteAmount;
   const collected = usingRows ? totals.collected : summary?.collectedAmountTillNow ?? 0;
   const notYetDue = totals.due;
@@ -230,14 +230,14 @@ export function ManagementReport({
     : summary?.partialInvoiceCount ?? 0;
   const slices = overdue == null
     ? [
-        { name: "Collected", value: collected },
-        { name: "Pending", value: outstanding },
-      ]
+      { name: "Collected", value: collected },
+      { name: "Pending", value: outstanding },
+    ]
     : [
-        { name: "Collected", value: Math.max(collected, 0) },
-        { name: "Pending", value: Math.max(outstanding - overdue, 0) },
-        { name: "Overdue", value: Math.max(overdue, 0) },
-      ];
+      { name: "Collected", value: Math.max(collected, 0) },
+      { name: "Pending", value: Math.max(outstanding - overdue, 0) },
+      { name: "Overdue", value: Math.max(overdue, 0) },
+    ];
   const collectionStatusTotal = slices.reduce((total, slice) => total + slice.value, 0);
   const previous = comparison;
   const comparisonLabel = previous?.label ?? null;
@@ -312,15 +312,15 @@ export function ManagementReport({
     ...(selectedYears.length === 0
       ? [{ id: "year", label: "All years", onRemove: () => onChange("year", currentYear) }]
       : selectedYears
-          .filter((year) => selectedYears.length > 1 || year !== currentYear)
-          .map((year) => ({
-            id: `year-${year}`,
-            label: `FY ${year}–${String(Number(year) + 1).slice(-2)}`,
-            onRemove: () => {
-              const next = toggleFilterToken(filters.year, year);
-              onChange("year", next === "all" ? currentYear : next);
-            },
-          }))),
+        .filter((year) => selectedYears.length > 1 || year !== currentYear)
+        .map((year) => ({
+          id: `year-${year}`,
+          label: `FY ${year}–${String(Number(year) + 1).slice(-2)}`,
+          onRemove: () => {
+            const next = toggleFilterToken(filters.year, year);
+            onChange("year", next === "all" ? currentYear : next);
+          },
+        }))),
     ...filterTokens(filters.quarter).map((quarter) => ({
       id: `quarter-${quarter}`,
       label: `Q${quarter}`,
@@ -354,10 +354,10 @@ export function ManagementReport({
     })),
     crossFilter
       ? {
-          id: "cross",
-          label: `${crossFilter.kind}: ${crossFilter.value === "-" ? "Unassigned" : crossFilter.value}`,
-          onRemove: () => setCrossFilter(null),
-        }
+        id: "cross",
+        label: `${crossFilter.kind}: ${crossFilter.value === "-" ? "Unassigned" : crossFilter.value}`,
+        onRemove: () => setCrossFilter(null),
+      }
       : null,
   ].filter((chip) => chip !== null);
 
@@ -422,91 +422,92 @@ export function ManagementReport({
             Credit notes have no company or purchase order status. These filters match notes through customers with matching purchase orders, so credit note and net billed amounts are estimates for this selection.
           </p>
         ) : null}
-        {view === "overview" && comparisonLabel?.endsWith(" YTD") ? (
+        {(view === "overview" || view === "billing" || view === "collection") && comparisonLabel?.endsWith(" YTD") ? (
           <p className="text-xs text-[#667085]">
             Financial year to date through today; comparisons use the same date in the previous financial year.
           </p>
         ) : null}
         <FyLabelProvider label={fyLabel}>
-        <div role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-          {!summary && loading ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <div key={index} className="h-24 animate-pulse rounded-md bg-white motion-reduce:animate-none" />
-              ))}
-            </div>
-          ) : null}
-          {summary && view === "overview" ? (
-            <OverviewView
-      billed={billedGross}
-      netBilled={netBilled}
-              collected={collected}
-              outstanding={outstanding}
-      notYetDue={notYetDue}
-              overdue={overdue}
-      collectionEfficiency={collectionEfficiency}
-              overdueInvoiceCount={overdueInvoiceCount}
-      collectionEfficiencyAvailable={netBilled > 0 && Boolean(creditNotes) && !error}
-      netBilledAvailable={Boolean(creditNotes) && !error}
-              creditNotes={creditNotes}
-              creditNoteRecords={creditNoteRecords}
-              creditNotesError={Boolean(error)}
-              partial={partial}
-              projected={summary.totalRevenueProjected}
-              dueForBilling={summary.dueForBillingTillNow}
-              billingOverview={billingOverview}
-              deltas={deltas}
-              slices={slices}
-              collectionStatusTotal={collectionStatusTotal}
-              monthly={monthly}
-              recordRows={filtered}
-              invoiceLines={visibleLines}
-              onKpiClick={setSelectedKpi}
-              loading={loading}
-              error={error}
-              focusMonths={focusMonthLabels(filters.month, filters.quarter)}
-              onMonth={selectMonth}
-              onCrossFilter={setCrossFilter}
-            />
-          ) : null}
-          {summary && view === "customers" ? (
-            <PartyView
-              purpose="customer"
-              title="Customer billing and exposure"
-              records={filtered}
-              partyKey="customerName"
-              loading={loading}
-              error={error}
-              onCrossFilter={setCrossFilter}
-            />
-          ) : null}
-          {summary && view === "companies" ? (
-            <PartyView
-              purpose="company"
-              title="Company billing position"
-              records={filtered}
-              partyKey="companyName"
-              loading={loading}
-              error={error}
-              onCrossFilter={setCrossFilter}
-            />
-          ) : null}
-          {summary && view === "aging" ? (
-            <AgingView
-              records={filtered}
-              aging={usingRows ? null : summary.aging}
-              hiddenReason={usingRows ? "Aging buckets follow the period, company, customer, and date filters. Clear the billing status or chart selection to see them." : null}
-            />
-          ) : null}
-          {summary && view === "forecast" ? (
-            <ForecastView
-              projected={summary.totalRevenueProjected}
-              billed={summary.totalRevenueTillNow}
-              collected={collected}
-              monthly={monthly}
-            />
-          ) : null}
-        </div>
+          <div role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+            {!summary && loading ? (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div key={index} className="h-24 animate-pulse rounded-md bg-white motion-reduce:animate-none" />
+                ))}
+              </div>
+            ) : null}
+          {summary && (view === "overview" || view === "billing" || view === "collection") ? (
+              <OverviewView
+                mode={view === "overview" ? "all" : view}
+                billed={billedGross}
+                netBilled={netBilled}
+                collected={collected}
+                outstanding={outstanding}
+                notYetDue={notYetDue}
+                overdue={overdue}
+                collectionEfficiency={collectionEfficiency}
+                overdueInvoiceCount={overdueInvoiceCount}
+                collectionEfficiencyAvailable={netBilled > 0 && Boolean(creditNotes) && !error}
+                netBilledAvailable={Boolean(creditNotes) && !error}
+                creditNotes={creditNotes}
+                creditNoteRecords={creditNoteRecords}
+                creditNotesError={Boolean(error)}
+                partial={partial}
+                projected={summary.totalRevenueProjected}
+                dueForBilling={summary.dueForBillingTillNow}
+                billingOverview={billingOverview}
+                deltas={deltas}
+                slices={slices}
+                collectionStatusTotal={collectionStatusTotal}
+                monthly={monthly}
+                recordRows={filtered}
+                invoiceLines={visibleLines}
+                onKpiClick={setSelectedKpi}
+                loading={loading}
+                error={error}
+                focusMonths={focusMonthLabels(filters.month, filters.quarter)}
+                onMonth={selectMonth}
+                onCrossFilter={setCrossFilter}
+              />
+            ) : null}
+            {summary && view === "customers" ? (
+              <PartyView
+                purpose="customer"
+                title="Customer billing and exposure"
+                records={filtered}
+                partyKey="customerName"
+                loading={loading}
+                error={error}
+                onCrossFilter={setCrossFilter}
+              />
+            ) : null}
+            {summary && view === "companies" ? (
+              <PartyView
+                purpose="company"
+                title="Company billing position"
+                records={filtered}
+                partyKey="companyName"
+                loading={loading}
+                error={error}
+                onCrossFilter={setCrossFilter}
+              />
+            ) : null}
+            {summary && view === "aging" ? (
+              <AgingView
+                records={filtered}
+                aging={usingRows ? null : summary.aging}
+                hiddenReason={usingRows ? "Aging buckets follow the period, company, customer, and date filters. Clear the billing status or chart selection to see them." : null}
+              />
+            ) : null}
+            {summary && view === "forecast" ? (
+              <ForecastView
+                projected={summary.totalRevenueProjected}
+                billed={summary.totalRevenueTillNow}
+                collected={collected}
+                monthly={monthly}
+              />
+            ) : null}
+          </div>
         </FyLabelProvider>
         <KpiDetailsDialog
           metric={selectedKpi}

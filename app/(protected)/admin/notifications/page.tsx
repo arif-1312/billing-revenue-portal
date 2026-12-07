@@ -31,7 +31,10 @@ export default async function NotificationsPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <NotificationCentre {...result.data} />
+      <NotificationCentre
+        key={`${result.data.q}|${result.data.sort}|${result.data.bucket}`}
+        {...result.data}
+      />
       {preferences ? <NotificationPreferences items={preferences} /> : null}
     </div>
   )
