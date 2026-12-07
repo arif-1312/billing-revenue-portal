@@ -8,6 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 
@@ -97,26 +105,45 @@ export function LoginForm({
               <Field>
                 <FieldLabel htmlFor="companyId">Company</FieldLabel>
                 <input type="hidden" name="companyId" value={companyId} />
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {companies.map((company) => {
-                    const selected = companyId === company.id;
-                    return (
-                      <button
-                        key={company.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => { setCompanyId(company.id); setValidationError(""); }}
-                        className={cn(
-                          "flex min-h-14 items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors",
-                          selected ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/40" : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground",
-                        )}
-                      >
-                        {company.logo ? <Image src={company.logo} alt="" width={32} height={32} className="size-8 rounded-lg object-contain" /> : <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-sm font-semibold text-primary">{company.name.slice(0, 1).toUpperCase()}</span>}
-                        <span className="truncate text-sm font-medium">{company.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <Select
+                  value={companyId}
+                  onValueChange={(value) => {
+                    setCompanyId(value);
+                    setValidationError("");
+                  }}
+                >
+                  <SelectTrigger
+                    id="companyId"
+                    aria-label="Company"
+                    className="h-11 rounded-xl border-slate-200 bg-white"
+                  >
+                    <SelectValue placeholder="Select company" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {companies.map((company) => (
+                        <SelectItem key={company.id} value={company.id}>
+                          <span className="flex min-w-0 items-center gap-2">
+                            {company.logo ? (
+                              <Image
+                                src={company.logo}
+                                alt=""
+                                width={24}
+                                height={24}
+                                className="size-6 shrink-0 rounded-md object-contain"
+                              />
+                            ) : (
+                              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/15 text-xs font-semibold text-primary">
+                                {company.name.slice(0, 1).toUpperCase()}
+                              </span>
+                            )}
+                            <span className="truncate">{company.name}</span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </Field>
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>

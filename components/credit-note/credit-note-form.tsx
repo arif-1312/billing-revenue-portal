@@ -30,6 +30,7 @@ import {
 } from "../ui/form-theme";
 import { FormHydrationFallback } from "../ui/form-hydration-fallback";
 import { useHydrated } from "@/hooks/use-hydrated";
+import DatePicker from "@/components/DatePicker";
 
 const CreditNoteForm = ({
   data,
@@ -100,9 +101,16 @@ const CreditNoteForm = ({
               name="date"
               render={({ field }) => (
                 <FormItem className={themedFieldClassName}>
-                  <FormLabel className={themedLabelClassName}>Date</FormLabel>
                   <FormControl>
-                    <Input className={themedInputClassName} type="date" {...field} />
+                    <DatePicker
+                      name={field.name}
+                      label="Date"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      required
+                      labelClassName={themedLabelClassName}
+                      triggerClassName={themedInputClassName}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

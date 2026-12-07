@@ -11,7 +11,6 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import moment from "moment";
 
 import { Input } from "@/components/ui/input";
@@ -33,7 +32,6 @@ import {
   FormControl,
   FormMessage,
 } from "@/components/ui/form";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import {
   Select,
   SelectContent,
@@ -43,9 +41,10 @@ import {
   SelectValue,
 } from "../ui/select";
 import BillingCycleForm from "./billing-cycle-form";
-import { Calendar } from "../ui/calendar";
-import { Loader2, ArrowRight, CalendarIcon, Plus } from "lucide-react";
+import { Loader2, ArrowRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import DatePicker from "@/components/DatePicker";
+import { fromDatePickerValue, toDatePickerValue } from "@/lib/date-picker-utils";
 import {
   themedFieldClassName,
   themedInputClassName,
@@ -101,11 +100,14 @@ type PurchaseOrderFormData = Partial<PurchaseOrderFormValues> & {
   status?: POStatus;
 };
 
-const dateButtonClassName = (hasValue?: boolean) =>
-  cn(
-    themedSelectTriggerClassName,
-    "justify-start text-left font-normal",
-    !hasValue && "text-muted-foreground",
+const sortSearchableOptions = (options: SearchableOption[]) =>
+  [...options].sort((left, right) =>
+    left.label.localeCompare(right.label, undefined, { sensitivity: "base" }),
+  );
+
+const sortOptionLabels = <T extends string>(options: T[]) =>
+  [...options].sort((left, right) =>
+    left.localeCompare(right, undefined, { sensitivity: "base" }),
   );
 
 const formCardClassName =
@@ -408,19 +410,32 @@ const POForm = ({
     if (!plan.id) return [];
 
     return [{
-      value: String(plan.id),
-      label: plan.name || "Billing Plan",
-      searchText: plan.totalBillingCycles
-        ? `${plan.totalBillingCycles} cycles`
-        : "",
+      option: {
+        value: String(plan.id),
+        label: plan.name || "Billing Plan",
+        searchText: plan.totalBillingCycles
+          ? `${plan.totalBillingCycles} cycles`
+          : "",
+      },
+      intervalMonths: resolveBillingPlanInterval(
+        Number(plan.totalBillingCycles || 0),
+        plan.name,
+      ).intervalMonths,
+      isCustom: /custom/i.test(plan.name || ""),
     }];
-  });
-  const serviceTypeSearchOptions = serviceTypeOptions.flatMap((service) => {
+  })
+    .sort((left, right) =>
+      Number(left.isCustom) - Number(right.isCustom) ||
+      left.intervalMonths - right.intervalMonths ||
+      left.option.label.localeCompare(right.option.label, undefined, { sensitivity: "base" }),
+    )
+    .map(({ option }) => option);
+  const serviceTypeSearchOptions = sortSearchableOptions(serviceTypeOptions.flatMap((service) => {
     if (!service.id) return [];
 
     return [{ value: String(service.id), label: service.name || "Service Type" }];
-  });
-  const contractDurationOptions = contractDurations.flatMap((duration) => {
+  }));
+  const contractDurationOptions = sortSearchableOptions(contractDurations.flatMap((duration) => {
     if (!duration.id) return [];
 
     return [{
@@ -430,15 +445,15 @@ const POForm = ({
         ? `${duration.totalNumberOfMonths} months`
         : "",
     }];
-  });
-  const contractTypeSearchOptions = contractTypeOptions.flatMap((contract) => {
+  }));
+  const contractTypeSearchOptions = sortSearchableOptions(contractTypeOptions.flatMap((contract) => {
     if (!contract.id) return [];
 
     return [{
       value: String(contract.id),
       label: contract.name || "Contract Type",
     }];
-  });
+  }));
   // ---------------- WATCHERS ----------------
   const [
     watchBillingPlan,
@@ -1084,15 +1099,15 @@ const POForm = ({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
-                            <SelectItem value={PurchaseOrderType.MAIL}>
-                              Mail
-                            </SelectItem>
-                            <SelectItem value={PurchaseOrderType.AGREEMENT}>
-                              Agreement
-                            </SelectItem>
-                            <SelectItem value={PurchaseOrderType.NORMAL}>
-                              Normal
-                            </SelectItem>
+                            {[
+                              { value: PurchaseOrderType.AGREEMENT, label: "Agreement" },
+                              { value: PurchaseOrderType.MAIL, label: "Mail" },
+                              { value: PurchaseOrderType.NORMAL, label: "Normal" },
+                            ].map((option) => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
                           </SelectGroup>
                         </SelectContent>
                       </Select>
@@ -1134,7 +1149,7 @@ const POForm = ({
                         placeholder="Select Company"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                        options={companies.flatMap((company) => company.id ? [{ value: String(company.id), label: company.name || "Company" }] : [])}
+                        options={sortSearchableOptions(companies.flatMap((company) => company.id ? [{ value: String(company.id), label: company.name || "Company" }] : []))}
                       />
                     </FormControl>
                     <FormMessage />
@@ -1297,34 +1312,15 @@ const POForm = ({
                 name="startFrom"
                 render={({ field }) => (
                   <FormItem className={themedFieldClassName}>
-                    <FormLabel className={themedLabelClassName}>Start Date</FormLabel>
                     <FormControl>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className={dateButtonClassName(!!field.value)}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {field.value
-                              ? format(field.value, "PPP")
-                              : "Pick a date"}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          align="start"
-                          avoidCollisions={false}
-                          className="w-auto p-0"
-                          side="bottom"
-                          sideOffset={8}
-                        >
-                          <Calendar
-                            mode="single"
-                            selected={field.value as Date}
-                            onSelect={field.onChange}
-                          />
-                        </PopoverContent>
-                      </Popover>
+                      <DatePicker
+                        name={field.name}
+                        label="Start Date"
+                        value={toDatePickerValue(field.value)}
+                        onChange={(value) => field.onChange(fromDatePickerValue(value) ?? undefined)}
+                        labelClassName={themedLabelClassName}
+                        triggerClassName={themedSelectTriggerClassName}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1337,34 +1333,15 @@ const POForm = ({
                 name="endDate"
                 render={({ field }) => (
                   <FormItem className={themedFieldClassName}>
-                    <FormLabel className={themedLabelClassName}>End Date</FormLabel>
                     <FormControl>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className={dateButtonClassName(!!field.value)}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {field.value
-                              ? format(field.value, "PPP")
-                              : "Pick a date"}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          align="start"
-                          avoidCollisions={false}
-                          className="w-auto p-0"
-                          side="bottom"
-                          sideOffset={8}
-                        >
-                          <Calendar
-                            mode="single"
-                            selected={field.value as Date}
-                            onSelect={field.onChange}
-                          />
-                        </PopoverContent>
-                      </Popover>
+                      <DatePicker
+                        name={field.name}
+                        label="End Date"
+                        value={toDatePickerValue(field.value)}
+                        onChange={(value) => field.onChange(fromDatePickerValue(value) ?? undefined)}
+                        labelClassName={themedLabelClassName}
+                        triggerClassName={themedSelectTriggerClassName}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1470,7 +1447,7 @@ const POForm = ({
                         placeholder="Customer"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                        options={customerSelectOptions}
+                        options={sortSearchableOptions(customerSelectOptions)}
                         canCreate={canCreateCustomer}
                         addMoreLabel="Add More Customer"
                         createTitle="Add Customer"
@@ -1480,7 +1457,7 @@ const POForm = ({
                             key={`customer-${initialName}`}
                             kind="customer"
                             initialName={initialName}
-                            existingOptions={customerSelectOptions}
+                            existingOptions={sortSearchableOptions(customerSelectOptions)}
                             onCreated={(option) => {
                               setCustomerSelectOptions((current) =>
                                 current.some((item) => item.value === option.value) ? current : [...current, option],
@@ -1509,7 +1486,7 @@ const POForm = ({
                         placeholder="Vendor"
                         value={field.value ?? ""}
                         onValueChange={field.onChange}
-                        options={vendorSelectOptions}
+                        options={sortSearchableOptions(vendorSelectOptions)}
                         canCreate={canCreateVendor}
                         addMoreLabel="Add More Vendor"
                         createTitle="Add Vendor"
@@ -1519,7 +1496,7 @@ const POForm = ({
                             key={`vendor-${initialName}`}
                             kind="vendor"
                             initialName={initialName}
-                            existingOptions={vendorSelectOptions}
+                            existingOptions={sortSearchableOptions(vendorSelectOptions)}
                             onCreated={(option) => {
                               setVendorSelectOptions((current) =>
                                 current.some((item) => item.value === option.value) ? current : [...current, option],
@@ -1552,7 +1529,7 @@ const POForm = ({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectGroup>
-                            {Object.values(POStatus).map((status) => (
+                            {sortOptionLabels(Object.values(POStatus)).map((status) => (
                               <SelectItem value={status} key={status}>
                                 {status}
                               </SelectItem>
@@ -1733,7 +1710,7 @@ const POForm = ({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {MONTH_NAMES.map((monthName, monthIndex) => (
+                      {[...MONTH_NAMES].map((monthName, monthIndex) => ({ monthName, monthIndex })).sort((left, right) => left.monthName.localeCompare(right.monthName, undefined, { sensitivity: "base" })).map(({ monthName, monthIndex }) => (
                         <SelectItem
                           value={monthIndex.toString()}
                           key={monthName}
@@ -1761,7 +1738,7 @@ const POForm = ({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {billingCycleYearOptions.map((yearValue) => (
+                      {sortOptionLabels(billingCycleYearOptions).map((yearValue) => (
                         <SelectItem value={yearValue} key={yearValue}>
                           {yearValue}
                         </SelectItem>

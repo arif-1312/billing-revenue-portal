@@ -56,6 +56,7 @@ export function SiteHeader({ canViewNotifications }: { canViewNotifications: boo
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [companies, setCompanies] = React.useState<Array<{ id: string; name: string }>>([]);
   const [switching, setSwitching] = React.useState(false);
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const isAdmin = user?.role?.toLowerCase().includes("admin");
   const pages = searchablePages.filter(([, href]) => href === "/admin/home" || href === "/admin/notifications" || isAdmin || user?.allowedRoutes?.includes(href));
   const currentPage = [...searchablePages]
@@ -83,6 +84,7 @@ export function SiteHeader({ canViewNotifications }: { canViewNotifications: boo
   };
 
   const handleLogout = async () => {
+    setIsLoggingOut(true);
     dispatch(userLogoutRequest());
     await logoutUser();
   };
@@ -167,7 +169,7 @@ export function SiteHeader({ canViewNotifications }: { canViewNotifications: boo
           <span aria-hidden="true" className="size-9" />
         )}
 
-        {isMounted ? (
+        {isMounted && !isLoggingOut ? (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="h-9 max-w-48 rounded-xl border-border bg-card px-2 text-foreground shadow-sm hover:bg-secondary sm:pl-1.5 sm:pr-3">
@@ -182,7 +184,7 @@ export function SiteHeader({ canViewNotifications }: { canViewNotifications: boo
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : (
+        ) : !isMounted ? (
           <Button
             variant="outline"
             className="h-9 max-w-48 rounded-xl border-border bg-card px-2 text-foreground shadow-sm hover:bg-secondary sm:pl-1.5 sm:pr-3"
@@ -192,6 +194,8 @@ export function SiteHeader({ canViewNotifications }: { canViewNotifications: boo
             <span className="truncate">{user?.name || "User"}</span>
             <ChevronDown className="h-4 w-4" />
           </Button>
+        ) : (
+          <span aria-hidden="true" className="h-9 w-28 shrink-0" />
         )}
       </div>
     </header>

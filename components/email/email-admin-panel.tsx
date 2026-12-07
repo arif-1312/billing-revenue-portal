@@ -196,22 +196,45 @@ export function EmailAdminPanel({ data }: { data: EmailAdminView }) {
             {data.counts.FAILED} failed · {data.counts.RETRYING} retrying · {data.counts.PENDING + data.counts.PROCESSING} waiting · {data.counts.SENT} sent
           </p>
         </header>
-        <div className="flex gap-2 overflow-x-auto border-b border-sky-100 px-3 py-3">
+        <nav
+          aria-label="Filter email delivery history by status"
+          className="flex gap-2 overflow-x-auto border-b border-border bg-muted/30 px-3 py-3"
+        >
           {FILTERS.map((filter) => (
-            <Link
-              key={filter.id || "all"}
-              href={emailHref(filter.id, 1)}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-sm whitespace-nowrap",
-                data.statusFilter === filter.id
-                  ? "bg-sky-700 text-white"
-                  : "bg-sky-50 text-slate-700",
-              )}
-            >
-              {filter.label}
-            </Link>
+            (() => {
+              const active = data.statusFilter === filter.id
+              const count = filter.id
+                ? data.counts[filter.id]
+                : Object.values(data.counts).reduce((total, value) => total + value, 0)
+
+              return (
+                <Link
+                  key={filter.id || "all"}
+                  href={emailHref(filter.id, 1)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                    active
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : "border-border bg-card text-foreground hover:border-primary/50 hover:bg-accent",
+                  )}
+                >
+                  <span>{filter.label}</span>
+                  <span
+                    className={cn(
+                      "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums",
+                      active
+                        ? "bg-primary-foreground/15 text-primary-foreground"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {count}
+                  </span>
+                </Link>
+              )
+            })()
           ))}
-        </div>
+        </nav>
         {data.jobs.length === 0 ? (
           <p className="px-5 py-16 text-center text-sm text-slate-500">No email jobs in this view.</p>
         ) : (

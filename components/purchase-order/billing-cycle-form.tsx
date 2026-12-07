@@ -1,20 +1,20 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { format } from "date-fns";
-import { CalendarIcon, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { PaymentReceived } from "@prisma/client";
 import { FieldPathValue, UseFormReturn, useFieldArray, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { cn } from "@/lib/utils";
+import DatePicker from "@/components/DatePicker";
+import { fromDatePickerValue, toDatePickerValue } from "@/lib/date-picker-utils";
 import { purchaseOrderSchema } from "@/lib/validators";
 import {
   formatBillingCycleLabel,
   MONTH_NAMES,
 } from "@/lib/billing-cycle-utils";
 import { Button } from "../ui/button";
-import { Calendar } from "../ui/calendar";
 import {
   FormControl,
   FormField,
@@ -23,7 +23,6 @@ import {
   FormMessage,
 } from "../ui/form";
 import { Input } from "../ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import {
   Select,
   SelectContent,
@@ -48,11 +47,9 @@ type BillingCycleDateFieldName =
   | `billingCycles.${number}.paymentDueDate`
   | `billingCycles.${number}.billingSubmittedDate`;
 
-const dateButtonClassName = (hasValue?: boolean) =>
-  cn(
-    themedSelectTriggerClassName,
-    "justify-start text-left font-normal",
-    !hasValue && "text-muted-foreground",
+const sortOptionLabels = <T extends string>(options: T[]) =>
+  [...options].sort((left, right) =>
+    left.localeCompare(right, undefined, { sensitivity: "base" }),
   );
 
 const getValidDate = (value?: Date | string | null) => {
@@ -243,7 +240,7 @@ const BillingCycleForm = ({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {MONTH_NAMES.map((monthName, monthIndex) => (
+                      {[...MONTH_NAMES].map((monthName, monthIndex) => ({ monthName, monthIndex })).sort((left, right) => left.monthName.localeCompare(right.monthName, undefined, { sensitivity: "base" })).map(({ monthName, monthIndex }) => (
                         <SelectItem
                           value={monthIndex.toString()}
                           key={monthName}
@@ -273,7 +270,7 @@ const BillingCycleForm = ({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {yearOptions.map((yearValue) => (
+                      {sortOptionLabels(yearOptions).map((yearValue) => (
                         <SelectItem value={yearValue} key={yearValue}>
                           {yearValue}
                         </SelectItem>
@@ -382,42 +379,26 @@ const BillingCycleForm = ({
           name={`billingCycles.${index}.invoiceDate`}
           render={({ field }) => (
             <FormItem className={themedFieldClassName}>
-              <FormLabel className={themedLabelClassName}>Invoice Date</FormLabel>
               <FormControl>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={dateButtonClassName(!!field.value)}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {field.value ? format(field.value, "PPP") : "Pick a date"}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    avoidCollisions={false}
-                    className="w-auto p-0"
-                    side="bottom"
-                    sideOffset={8}
-                  >
-                    <Calendar
-                      mode="single"
-                      selected={field.value as Date}
-                      onSelect={(date) => {
-                        field.onChange(date);
-                        setBillingCycleDateValue(
-                          `billingCycles.${index}.billingSubmittedDate`,
-                          date ?? null,
-                        );
-                        setBillingCycleDateValue(
-                          `billingCycles.${index}.paymentDueDate`,
-                          date ?? null,
-                        );
-                      }}
-                    />
-                  </PopoverContent>
-                </Popover>
+                <DatePicker
+                  name={field.name}
+                  label="Invoice Date"
+                  value={toDatePickerValue(field.value)}
+                  onChange={(value) => {
+                    const date = fromDatePickerValue(value);
+                    field.onChange(date ?? undefined);
+                    setBillingCycleDateValue(
+                      `billingCycles.${index}.billingSubmittedDate`,
+                      date,
+                    );
+                    setBillingCycleDateValue(
+                      `billingCycles.${index}.paymentDueDate`,
+                      date,
+                    );
+                  }}
+                  labelClassName={themedLabelClassName}
+                  triggerClassName={themedSelectTriggerClassName}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -429,34 +410,15 @@ const BillingCycleForm = ({
           name={`billingCycles.${index}.billingSubmittedDate`}
           render={({ field }) => (
             <FormItem className={themedFieldClassName}>
-              <FormLabel className={themedLabelClassName}>
-                Billing Submitted Date
-              </FormLabel>
               <FormControl>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={dateButtonClassName(!!field.value)}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {field.value ? format(field.value, "PPP") : "Pick a date"}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    avoidCollisions={false}
-                    className="w-auto p-0"
-                    side="bottom"
-                    sideOffset={8}
-                  >
-                    <Calendar
-                      mode="single"
-                      selected={field.value as Date}
-                      onSelect={field.onChange}
-                    />
-                  </PopoverContent>
-                </Popover>
+                <DatePicker
+                  name={field.name}
+                  label="Billing Submitted Date"
+                  value={toDatePickerValue(field.value)}
+                  onChange={(value) => field.onChange(fromDatePickerValue(value) ?? undefined)}
+                  labelClassName={themedLabelClassName}
+                  triggerClassName={themedSelectTriggerClassName}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -481,7 +443,7 @@ const BillingCycleForm = ({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {Object.values(PaymentReceived).map((status) => (
+                      {sortOptionLabels(Object.values(PaymentReceived)).map((status) => (
                         <SelectItem value={status} key={status}>
                           {status}
                         </SelectItem>
@@ -523,32 +485,15 @@ const BillingCycleForm = ({
                   name={`billingCycles.${index}.payments.${paymentIndex}.receivedDate`}
                   render={({ field }) => (
                     <FormItem className={themedFieldClassName}>
-                      <FormLabel className={themedLabelClassName}>Received date</FormLabel>
                       <FormControl>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant="outline"
-                              className={dateButtonClassName(!!field.value)}
-                            >
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {field.value ? format(new Date(field.value), "PPP") : "Pick a date"}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent
-                            align="start"
-                            avoidCollisions={false}
-                            className="w-auto p-0"
-                            side="bottom"
-                            sideOffset={8}
-                          >
-                            <Calendar
-                              mode="single"
-                              selected={field.value ? new Date(field.value) : undefined}
-                              onSelect={field.onChange}
-                            />
-                          </PopoverContent>
-                        </Popover>
+                        <DatePicker
+                          name={field.name}
+                          label="Received date"
+                          value={toDatePickerValue(field.value)}
+                          onChange={(value) => field.onChange(fromDatePickerValue(value))}
+                          labelClassName={themedLabelClassName}
+                          triggerClassName={themedSelectTriggerClassName}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -601,34 +546,15 @@ const BillingCycleForm = ({
           name={`billingCycles.${index}.paymentDueDate`}
           render={({ field }) => (
             <FormItem className={themedFieldClassName}>
-              <FormLabel className={themedLabelClassName}>
-                Payment Due Date
-              </FormLabel>
               <FormControl>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={dateButtonClassName(!!field.value)}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {field.value ? format(field.value, "PPP") : "Pick a date"}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    avoidCollisions={false}
-                    className="w-auto p-0"
-                    side="bottom"
-                    sideOffset={8}
-                  >
-                    <Calendar
-                      mode="single"
-                      selected={field.value as Date}
-                      onSelect={field.onChange}
-                    />
-                  </PopoverContent>
-                </Popover>
+                <DatePicker
+                  name={field.name}
+                  label="Payment Due Date"
+                  value={toDatePickerValue(field.value)}
+                  onChange={(value) => field.onChange(fromDatePickerValue(value))}
+                  labelClassName={themedLabelClassName}
+                  triggerClassName={themedSelectTriggerClassName}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

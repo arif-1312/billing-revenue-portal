@@ -6,7 +6,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   BarChart3,
-  CalendarIcon,
   ChevronDown,
   IndianRupee,
   Layers3,
@@ -21,13 +20,9 @@ import {
 import moment from "moment";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import DatePicker from "@/components/DatePicker";
+import { fromDatePickerValue, toDatePickerValue } from "@/lib/date-picker-utils";
 import { Label } from "@/components/ui/label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -745,67 +740,25 @@ export function PLDashboardComponent({
                 </div>
 
                 <div className="min-w-0 space-y-2">
-                  <Label className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                    From Date
-                  </Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="h-10 w-full min-w-0 justify-start overflow-hidden rounded-2xl border-slate-200 bg-slate-50 text-left text-sm font-normal text-slate-700"
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4 shrink-0 text-slate-400" />
-                        {filters.startDate
-                          ? format(filters.startDate, "PPP")
-                          : "Select date"}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="start"
-                      avoidCollisions={false}
-                      className="w-auto rounded-2xl p-0"
-                      side="bottom"
-                      sideOffset={8}
-                    >
-                      <Calendar
-                        mode="single"
-                        selected={filters.startDate}
-                        onSelect={(date) => updateFilter("startDate", date)}
-                      />
-                    </PopoverContent>
-                  </Popover>
+                  <DatePicker
+                    label="From Date"
+                    placeholder="Select date"
+                    value={toDatePickerValue(filters.startDate)}
+                    onChange={(value) => updateFilter("startDate", fromDatePickerValue(value) ?? undefined)}
+                    labelClassName="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    triggerClassName="h-10 rounded-2xl border-slate-200 bg-slate-50 text-sm text-slate-700"
+                  />
                 </div>
 
                 <div className="min-w-0 space-y-2">
-                  <Label className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                    To Date
-                  </Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="h-10 w-full min-w-0 justify-start overflow-hidden rounded-2xl border-slate-200 bg-slate-50 text-left text-sm font-normal text-slate-700"
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4 shrink-0 text-slate-400" />
-                        {filters.endDate
-                          ? format(filters.endDate, "PPP")
-                          : "Select date"}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="start"
-                      avoidCollisions={false}
-                      className="w-auto rounded-2xl p-0"
-                      side="bottom"
-                      sideOffset={8}
-                    >
-                      <Calendar
-                        mode="single"
-                        selected={filters.endDate}
-                        onSelect={(date) => updateFilter("endDate", date)}
-                      />
-                    </PopoverContent>
-                  </Popover>
+                  <DatePicker
+                    label="To Date"
+                    placeholder="Select date"
+                    value={toDatePickerValue(filters.endDate)}
+                    onChange={(value) => updateFilter("endDate", fromDatePickerValue(value) ?? undefined)}
+                    labelClassName="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    triggerClassName="h-10 rounded-2xl border-slate-200 bg-slate-50 text-sm text-slate-700"
+                  />
                 </div>
 
                 <div className="min-w-0 space-y-2">

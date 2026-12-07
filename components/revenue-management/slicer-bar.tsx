@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { format } from "date-fns";
-import { CalendarIcon, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import DatePicker from "@/components/DatePicker";
+import { fromDatePickerValue, toDatePickerValue } from "@/lib/date-picker-utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -304,18 +304,13 @@ function DateField({
   onChange: (value?: Date) => void;
 }) {
   return (
-    <Field label={label}>
-      <Popover>
-        <PopoverTrigger asChild>
-      <Button type="button" variant="outline" size="sm" className="h-9 w-full justify-start rounded-lg border-slate-200 bg-white px-2.5 font-normal shadow-sm">
-            <CalendarIcon />
-            <span className="truncate">{value ? format(value, "dd MMM yyyy") : "Any date"}</span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
-          <Calendar mode="single" selected={value} onSelect={onChange} />
-        </PopoverContent>
-      </Popover>
-    </Field>
+    <DatePicker
+      label={label}
+      placeholder="Any date"
+      value={toDatePickerValue(value)}
+      onChange={(date) => onChange(fromDatePickerValue(date) ?? undefined)}
+      labelClassName="text-[11px] text-[#667085]"
+      triggerClassName="h-9 rounded-lg border-slate-200 bg-white px-2.5 text-sm shadow-sm"
+    />
   );
 }
