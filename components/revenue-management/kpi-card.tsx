@@ -191,7 +191,7 @@ export function KpiCard({
   return (
     <article
       className={cn(
-        "group relative flex h-full min-h-[8.75rem] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card px-4 py-3.5",
+        "group relative flex h-full min-h-[8.25rem] min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card px-3.5 py-3 shadow-none",
         hero && "border-[var(--kpi-billing-border)] bg-[var(--kpi-billing-background)] text-white",
       )}
       style={hero ? undefined : { borderLeftWidth: 3, borderLeftColor: colors.accent }}
@@ -206,7 +206,7 @@ export function KpiCard({
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl border"
+            className="flex size-8 shrink-0 items-center justify-center rounded-md border"
             style={{
               color: colors.accent,
               borderColor: `color-mix(in srgb, ${colors.accent} 20%, transparent)`,

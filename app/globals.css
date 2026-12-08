@@ -391,3 +391,18 @@
     background-color: rgba(14, 165, 233, 0.58);
   }
 }
+
+html:not(.dark) .revenue-zoho {
+  --background: #f5f7fb;
+  --card: #ffffff;
+  --border: #e3e6ea;
+  --primary: #226db4;
+  --ring: #408dfb;
+  --financial-billing: #226db4;
+  --chart-1: #226db4;
+  --fy-badge-background: #eef5ff;
+  --fy-badge-foreground: #226db4;
+  --kpi-billing-border: #e3e6ea;
+  --kpi-billing-accent: #226db4;
+  background-color: #f5f7fb;
+}

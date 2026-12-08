@@ -35,14 +35,14 @@ export function ChartCard({
   const [asTable, setAsTable] = useState(false);
 
   return (
-    <article className={cn("flex min-h-[20rem] w-full min-w-0 flex-col rounded-xl border border-border bg-card p-4 sm:p-5", className)}>
+    <article className={cn("flex min-h-[18.5rem] w-full min-w-0 flex-col rounded-lg border border-border bg-card p-4 shadow-none", className)}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-sm font-semibold tracking-tight text-foreground">{title}</h3>
+            <h3 className="text-[13px] font-semibold text-foreground">{title}</h3>
             <FyBadge />
           </div>
-          {description ? <p className="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground">{description}</p> : <p className="mt-1 min-h-10" />}
+          {description ? <p className="mt-0.5 line-clamp-2 min-h-8 text-[11px] leading-4 text-muted-foreground">{description}</p> : <p className="mt-0.5 min-h-8" />}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {extra}

@@ -1,10 +1,9 @@
 import React from "react";
 import { LoginForm } from "./login-form";
+import { LoginBrand, LoginCompanyName, LoginCompanyProvider } from "./login-brand";
 import { Metadata } from "next";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import Image from "next/image";
-import { getConfiguration } from "@/lib/actions/configuration";
 import { isSignedInSession } from "@/lib/session-decision";
 import { prisma } from "@/lib/prisma";
 
@@ -18,14 +17,11 @@ async function SignInPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>
 }) {
   const session = await auth();
-  const configuration = await getConfiguration();
   const companies = await prisma.company.findMany({
     where: { status: "ACTIVE", isActive: true },
-    select: { id: true, name: true },
+    select: { id: true, name: true, logo: true },
     orderBy: { name: "asc" },
   });
-  const companyName = configuration?.name || "SY ASSOCIATES";
-  const logo = configuration?.logo || "/sy.png";
   const params = searchParams ? await searchParams : {};
   const resetValue = Array.isArray(params.reset) ? params.reset[0] : params.reset;
   const resetNotice = resetValue === "success";
@@ -35,31 +31,14 @@ async function SignInPage({
   }
 
   return (
+    <LoginCompanyProvider companies={companies}>
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.18),_transparent_32%),linear-gradient(135deg,#eff6ff_0%,#f8fafc_45%,#dbeafe_100%)]">
       <div className="mx-auto flex min-h-screen items-stretch">
         <div className="grid w-full overflow-hidden  shadow-[0_30px_80px_rgba(15,23,42,0.12)] backdrop-blur md:grid-cols-1 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="relative hidden overflow-hidden bg-[linear-gradient(155deg,#0f172a_0%,#1d4ed8_48%,#60a5fa_100%)] px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(255,255,255,0.18),_transparent_28%),radial-gradient(circle_at_bottom_left,_rgba(255,255,255,0.12),_transparent_25%)]" />
 
-            <div className="relative flex items-center gap-4">
-              <div className="relative h-[100px] w-[100px] overflow-hidden rounded-2xl">
-                <Image
-                  src={logo}
-                  alt="Logo"
-                  fill
-                  sizes="100px"
-                  className="rounded-xl object-cover"
-                />
-              </div>
-              <div>
-                <p className="text-xs uppercase tracking-[0.35em] text-blue-100/80">
-                  Billing Platform
-                </p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-wide">
-                  {companyName}
-                </h1>
-              </div>
-            </div>
+            <LoginBrand variant="hero" />
 
             <div className="relative z-10 max-w-xl space-y-8">
               <div className="space-y-4">
@@ -98,31 +77,13 @@ async function SignInPage({
             </div>
 
             <p className="relative z-10 text-sm text-blue-100/70">
-              &copy; {new Date().getFullYear()} {companyName}
+              &copy; {new Date().getFullYear()} <LoginCompanyName />
             </p>
           </div>
 
           <div className="flex items-center justify-center px-6 py-10 sm:px-10 lg:px-14">
             <div className="w-full max-w-md space-y-8">
-              <div className="flex items-center justify-center gap-3 lg:hidden">
-                <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-                  <Image
-                    src={logo}
-                    alt="Logo"
-                    width={42}
-                    height={42}
-                    className="rounded-lg"
-                  />
-                </div>
-                <div className="text-left">
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
-                    Billing Platform
-                  </p>
-                  <h1 className="text-lg font-semibold text-slate-900">
-                    {companyName}
-                  </h1>
-                </div>
-              </div>
+              <LoginBrand variant="compact" />
 
               <div className="space-y-3 text-center lg:text-left">
                 <p className="text-sm font-medium uppercase tracking-[0.35em] text-blue-600">
@@ -137,7 +98,7 @@ async function SignInPage({
                 </p>
               </div>
 
-              <LoginForm companies={companies} companyName={companyName} resetNotice={resetNotice} />
+              <LoginForm resetNotice={resetNotice} />
 
               <p className="text-center text-xs text-slate-400 lg:text-left">
                 Protected access for authorized users only.
@@ -147,6 +108,7 @@ async function SignInPage({
         </div>
       </div>
     </div>
+    </LoginCompanyProvider>
   );
 }
 

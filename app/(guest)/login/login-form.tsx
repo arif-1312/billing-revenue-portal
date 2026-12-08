@@ -9,21 +9,18 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Eye, EyeOff } from "lucide-react";
+import { useLoginCompany } from "./login-brand";
 
 type LoginActionState = {
   success: boolean;
   message: string;
 } | null;
 
-type LoginCompany = { id: string; name: string };
-
 export function LoginForm({
-  companyName,
-  companies,
   resetNotice = false,
   className,
   ...props
-}: React.ComponentProps<"div"> & { companyName?: string; resetNotice?: boolean; companies: LoginCompany[] }) {
+}: React.ComponentProps<"div"> & { resetNotice?: boolean }) {
   const [data, action, isPending] = useActionState<LoginActionState, FormData>(
     loginFormUser,
     null
@@ -32,8 +29,8 @@ export function LoginForm({
   const [validationError, setValidationError] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [companyId, setCompanyId] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const { companies, companyId, companyName, setCompanyId } = useLoginCompany();
 
   const error = validationError || (!isPending && data?.success === false ? data.message : "");
 
@@ -59,7 +56,7 @@ export function LoginForm({
             <FieldGroup className="gap-5">
               <div className="flex flex-col items-center gap-2 text-center">
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-                  {companyName || "Billing Software"}
+                  {companyName}
                 </h1>
                 <p className="text-sm leading-6 text-slate-500">
                   Login to continue securely into your finance workspace.

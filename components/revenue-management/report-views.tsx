@@ -12,6 +12,7 @@ import {
   ComposedChart,
   Legend,
   Line,
+  LineChart,
   Pie,
   PieChart,
   Tooltip,
@@ -57,6 +58,17 @@ const chartConfig = {
   overdue: { label: "Overdue", color: "var(--financial-overdue)" },
   pending: { label: "Pending", color: "var(--financial-pending)" },
 } satisfies ChartConfig;
+
+const collectionEfficiencyConfig = {
+  efficiency: { label: "Monthly collection-to-billing ratio", color: "var(--financial-collected)" },
+} satisfies ChartConfig;
+
+const sliceColor: Record<string, string> = {
+  Collected: "var(--financial-collected)",
+  Pending: "var(--financial-pending)",
+  Outstanding: "var(--financial-pending)",
+  Overdue: "var(--financial-overdue)",
+};
 
 const months = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
@@ -245,6 +257,74 @@ export function OverviewView({
     .filter((row) => row.pastDue > 0)
     .sort((left, right) => right.pastDue - left.pastDue)
     .slice(0, 10);
+  const companies = topParties(groupByParty(recordRows, "companyName"), "billed", 8);
+  const companyRows = companies.map((row) => ({
+    Company: displayPartyName(row.name),
+    "Billed amount without GST": row.billed,
+    "Collected amount without GST": row.collected,
+  }));
+  const customerCompanies = new Map<string, Set<string>>();
+  const customerOverdueInvoiceIds = new Map<string, Set<string>>();
+  for (const record of recordRows) {
+    const customer = record.customerName?.trim() || "Unknown";
+    const company = record.companyName?.trim();
+    if (company && company !== "-") {
+      const names = customerCompanies.get(customer) ?? new Set<string>();
+      names.add(company);
+      customerCompanies.set(customer, names);
+    }
+  }
+  for (const line of invoiceLines) {
+    if (line.overdueAmount <= 0 || !line.invoiceNumber || line.invoiceNumber === "-") continue;
+    const customer = line.customerName?.trim() || "Unknown";
+    const invoiceIds = customerOverdueInvoiceIds.get(customer) ?? new Set<string>();
+    invoiceIds.add(line.invoiceIdentity || `${line.companyName}|${line.invoiceNumber}|${line.invoiceDate ?? ""}`);
+    customerOverdueInvoiceIds.set(customer, invoiceIds);
+  }
+  const customerRows = customers.map((row) => ({
+    Customer: displayPartyName(row.name),
+    Company: [...(customerCompanies.get(row.name) ?? [])].join(", ") || "Unassigned",
+    "Total outstanding": row.due,
+    "Overdue amount": row.pastDue,
+    "Overdue invoices": customerOverdueInvoiceIds.get(row.name)?.size ?? 0,
+  }));
+  const overdueCompanyRows = overdueCompanies.map((row) => ({
+    Company: displayPartyName(row.name),
+    "Overdue amount without GST": row.pastDue,
+  }));
+  const companyUndated = new Map<string, number>();
+  for (const record of recordRows) {
+    const name = record.companyName?.trim() || "Unknown";
+    companyUndated.set(name, (companyUndated.get(name) ?? 0) + toNumber(record.undatedOutstanding));
+  }
+  const outstandingCompanies = groupByParty(recordRows, "companyName")
+    .map((row) => ({
+      ...row,
+      due: row.due + row.pastDue + (companyUndated.get(row.name) ?? 0),
+    }))
+    .filter((row) => row.due > 0)
+    .sort((left, right) => right.due - left.due)
+    .slice(0, 10);
+  const outstandingCompanyRows = outstandingCompanies.map((row) => ({
+    Company: displayPartyName(row.name),
+    "Outstanding amount without GST": row.due,
+    "Overdue amount without GST": row.pastDue,
+  }));
+  const partial = recordRows.filter((record) => toNumber(record.collectedAmount) > 0 && (toNumber(record.overdueAmount) > 0 || toNumber(record.pastDueAmount) > 0)).length;
+  const slices = overdue == null
+    ? [{ name: "Collected", value: collected }, { name: "Pending", value: outstanding }]
+    : [
+        { name: "Collected", value: Math.max(collected, 0) },
+        { name: "Pending", value: Math.max(outstanding - overdue, 0) },
+        { name: "Overdue", value: Math.max(overdue, 0) },
+      ];
+  const collectionStatusTotal = slices.reduce((total, slice) => total + slice.value, 0);
+  const openCollectionSlice = (name: string) => {
+    if (name === "Collected") onKpiClick("totalCollected");
+    else if (name === "Overdue") onKpiClick("overdueAmount");
+    else if (name === "Pending") onKpiClick("pendingCollection");
+    else onKpiClick("totalReceivables");
+  };
   const todayDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
@@ -415,6 +495,10 @@ export function OverviewView({
       : left.dueDate.localeCompare(right.dueDate));
   const followUpPageCount = Math.max(1, Math.ceil(filteredFollowUps.length / 8));
   const displayedFollowUps = filteredFollowUps.slice((Math.min(followUpPage, followUpPageCount) - 1) * 8, Math.min(followUpPage, followUpPageCount) * 8);
+  const monthlyEfficiency = monthly.map((point) => ({
+    month: point.month,
+    efficiency: point.billing > 0 ? Number(((point.payment / point.billing) * 100).toFixed(2)) : null,
+  }));
   const ledgerByInvoice = new Map<string, {
     identity: string;
     customerName: string;
@@ -633,7 +717,7 @@ export function OverviewView({
         />
       </div> : null}
 
-      {mode === "collection" ? <section className="space-y-3">
+      {mode !== "billing" ? <section className="space-y-3">
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
           <ChartCard title="Receivables Aging Analysis" description="Outstanding invoice balances by age. Percentages use total outstanding invoice balances, including a separate no-due-date bucket." filename="receivables-aging-analysis.csv" rows={agingBuckets.map((bucket) => ({ Bucket: bucket.label, Invoices: bucket.invoices, "Outstanding without GST": bucket.amount, "Share of outstanding %": totalInvoiceOutstanding > 0 ? Number((bucket.amount / totalInvoiceOutstanding * 100).toFixed(2)) : 0 }))} loading={loading} error={error} empty={distinctInvoices.length === 0}>
             <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
@@ -702,8 +786,170 @@ export function OverviewView({
           ].map((insight) => <article key={insight.label} className="flex h-full min-h-24 min-w-0 flex-col rounded-xl border border-border bg-card px-3.5 py-3"><p className="text-[10px] font-medium text-[#64748B]">{insight.label}</p><p className={`mt-1 truncate text-sm font-semibold ${insight.tone}`} title={insight.value}>{insight.value}</p><p className="mt-1 truncate text-[10px] text-[#64748B]" title={insight.detail}>{insight.detail}</p></article>)}
         </div>
       </section> : null}
+      {mode !== "billing" ? <section aria-labelledby="collection-analytics-heading" className="space-y-2">
+        <h2 id="collection-analytics-heading" className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
+          Collection analytics
+        </h2>
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <ChartCard
+            className="xl:col-span-2"
+            title="Billed vs collected by month"
+            description="Collections are shown in the month received. Select a month to filter the review."
+            filename="billed-vs-collected.csv"
+            rows={invoiceLines.map((line) => ({
+              Month: line.month,
+              Customer: displayPartyName(line.customerName),
+              Company: displayPartyName(line.companyName),
+              "Invoice number": line.invoiceNumber,
+              "PO number": line.poNumber,
+              Scope: line.scope,
+              "Service type": line.serviceType,
+              "Billed amount without GST": line.billed,
+              "Collected amount without GST": line.collected,
+              Outstanding: line.outstanding,
+              Status: line.status,
+            }))}
+            loading={loading}
+            error={error}
+            empty={monthRows.every((row) => row["Billed amount without GST"] === 0 && row["Collected amount without GST"] === 0)}
+          >
+            <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
+              <BarChart data={monthRows} barGap={2}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} />
+                <YAxis tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} width={72} />
+                <Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} />
+                <Legend />
+                <Bar dataKey="Billed amount without GST" fill="var(--color-billing)" radius={[2, 2, 0, 0]} maxBarSize={18} cursor="pointer" isAnimationActive={false} onClick={(item) => onMonth(String(item.month))} />
+                <Bar dataKey="Collected amount without GST" fill="var(--color-payment)" radius={[2, 2, 0, 0]} maxBarSize={18} cursor="pointer" isAnimationActive={false} onClick={(item) => onMonth(String(item.month))} />
+              </BarChart>
+            </ChartContainer>
+          </ChartCard>
+          <ChartCard
+            title="Collection status"
+            description={partial > 0 ? `${formatCount(partial)} partially collected invoices are already included in collected and outstanding.` : "Collected, pending, and overdue amounts for this selection."}
+            filename="collection-status.csv"
+            rows={slices.map((slice) => ({ Status: slice.name, Amount: slice.value }))}
+            loading={loading}
+            error={error}
+            empty={slices.every((slice) => slice.value === 0)}
+          >
+            <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+              <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
+                <PieChart>
+                  <Pie data={slices.filter((slice) => slice.value > 0)} dataKey="value" nameKey="name" innerRadius={52} outerRadius={74} stroke="var(--card)" strokeWidth={2} isAnimationActive={false}>
+                    {slices.filter((slice) => slice.value > 0).map((slice) => (
+                      <Cell key={slice.name} fill={sliceColor[slice.name] ?? "var(--muted-foreground)"} cursor="pointer" onClick={() => openCollectionSlice(slice.name)} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} />
+                </PieChart>
+              </ChartContainer>
+              <ul className="space-y-1.5">
+                {slices.map((slice) => (
+                  <li key={slice.name} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <span className="size-2 rounded-sm" style={{ background: sliceColor[slice.name] ?? "var(--muted-foreground)" }} />
+                      {slice.name}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1.5 font-mono tabular-nums text-foreground">
+                      <HoverAmount value={slice.value} className="font-mono tabular-nums text-foreground" />
+                      <span className="text-[10px] text-muted-foreground">{formatPercent(collectionStatusTotal > 0 ? slice.value / collectionStatusTotal * 100 : 0)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </ChartCard>
+        </div>
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <RankChart title="Revenue by company" description="Top companies by billed amount. Select a bar to focus that company." filename="revenue-by-company.csv" rows={companyRows} data={companies} dataKey="billed" color="var(--financial-billing)" loading={loading} error={error} onPick={(name) => onCrossFilter({ kind: "company", value: name })} />
+          <RankChart title="Outstanding by customer" description="Top 10 customers by total unpaid balance, including balances without a due date." filename="outstanding-by-customer.csv" rows={customerRows} data={customers} dataKey="due" color="var(--financial-pending)" loading={loading} error={error} onPick={(name) => onCrossFilter({ kind: "customer", value: name })} />
+          <RankChart title="Overdue amount by company" description="Companies with the highest unpaid balances past their due dates. Select a bar to focus that company." filename="overdue-by-company.csv" rows={overdueCompanyRows} data={overdueCompanies} dataKey="pastDue" color="var(--financial-overdue)" loading={loading} error={error} onPick={(name) => onCrossFilter({ kind: "company", value: name })} />
+          <RankChart title="Outstanding by company" description="Total unpaid balance by company, including balances without a due date. Select a bar to focus that company." filename="outstanding-by-company.csv" rows={outstandingCompanyRows} data={outstandingCompanies} dataKey="due" color="var(--financial-pending)" loading={loading} error={error} onPick={(name) => onCrossFilter({ kind: "company", value: name })} />
+        </div>
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <ChartCard
+            title="Revenue and collection trend"
+            description="Compare billed, collected, and remaining invoice balances by billing month. Select a month to filter the review."
+            filename="revenue-collection-trend.csv"
+            rows={monthRows}
+            loading={loading}
+            error={error}
+            empty={monthRows.every((row) => row["Billed amount without GST"] === 0 && row["Collected amount without GST"] === 0)}
+          >
+            <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
+              <ComposedChart data={monthRows} onClick={(state) => { if (state?.activeLabel) onMonth(String(state.activeLabel)); }} style={{ cursor: "pointer" }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} />
+                <YAxis tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} width={72} />
+                <Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} />
+                <Legend />
+                <Line dataKey="Billed amount without GST" stroke="var(--color-billing)" strokeWidth={2} dot={false} type="linear" isAnimationActive={false} />
+                <Line dataKey="Collected amount without GST" stroke="var(--color-payment)" strokeWidth={2} dot={false} type="linear" isAnimationActive={false} />
+                <Line dataKey="Outstanding amount without GST" stroke="var(--color-outstanding)" strokeWidth={2} dot={false} type="linear" isAnimationActive={false} />
+              </ComposedChart>
+            </ChartContainer>
+          </ChartCard>
+          <ChartCard
+            title="MRR"
+            description="Invoiced amount for the months, companies, customers, and billing statuses in the current filters."
+            filename="mrr-collection.csv"
+            rows={mrrRows.map((row) => ({ Month: row.month, MRR: row.MRR }))}
+            loading={loading}
+            error={error}
+            empty={mrrRows.every((row) => row.MRR === 0)}
+          >
+            <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
+              <AreaChart data={mrrRows} onClick={(state) => { if (state?.activeLabel) onMonth(String(state.activeLabel)); }} style={{ cursor: "pointer" }}>
+                <defs>
+                  <linearGradient id={`${mrrFillId}-collection`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--financial-billing)" stopOpacity={0.28} />
+                    <stop offset="100%" stopColor="var(--financial-billing)" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} minTickGap={16} />
+                <YAxis tickFormatter={(value) => formatInr(Number(value), true)} tickLine={false} axisLine={false} tick={axisTick} width={72} />
+                <Tooltip formatter={(value) => formatInr(Number(value))} contentStyle={tooltipStyle} />
+                <Area dataKey="MRR" name="MRR" type="monotone" stroke="var(--financial-billing)" strokeWidth={2} fill={`url(#${mrrFillId}-collection)`} dot={false} isAnimationActive={false} />
+              </AreaChart>
+            </ChartContainer>
+          </ChartCard>
+        </div>
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <AgingAnalyticsChart
+            invoiceLines={invoiceLines}
+            loading={loading}
+            error={error}
+            onOpenNotDue={() => onKpiClick("notYetDue")}
+            onOpenOverdue={() => onKpiClick("overdueAmount")}
+            onOpenUndated={() => onKpiClick("totalReceivables")}
+          />
+          <ChartCard
+            title="Monthly collection efficiency"
+            description="Monthly collection-to-billing ratio: receipts posted in a month divided by net billing dated that month."
+            filename="monthly-collection-efficiency.csv"
+            rows={monthlyEfficiency.map((row) => ({ Month: row.month, "Collection-to-billing ratio": row.efficiency ?? "N/A" }))}
+            loading={loading}
+            error={error}
+            empty={monthlyEfficiency.every((row) => row.efficiency == null)}
+          >
+            <ChartContainer config={collectionEfficiencyConfig} className="aspect-auto h-56 w-full">
+              <LineChart data={monthlyEfficiency} onClick={(state) => { if (state?.activeLabel) onMonth(String(state.activeLabel)); }} style={{ cursor: "pointer" }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={axisTick} />
+                <YAxis tickFormatter={(value) => formatPercent(Number(value))} tickLine={false} axisLine={false} tick={axisTick} width={58} />
+                <Tooltip formatter={(value) => value == null ? "N/A" : formatPercent(Number(value))} contentStyle={tooltipStyle} />
+                <Legend />
+                <Line dataKey="efficiency" name="Monthly collection-to-billing ratio" stroke="var(--color-efficiency)" strokeWidth={2} type="monotone" connectNulls={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+              </LineChart>
+            </ChartContainer>
+          </ChartCard>
+        </div>
+      </section> : null}
       {mode === "billing" ? <section aria-labelledby="billing-analytics-heading" className="space-y-2">
-        <h2 id="billing-analytics-heading" className="text-sm font-semibold text-slate-900">
+        <h2 id="billing-analytics-heading" className="border-l-2 border-primary pl-2 text-xs font-semibold text-foreground">
           Billing analytics
         </h2>
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">

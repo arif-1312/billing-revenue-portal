@@ -364,7 +364,7 @@ export function ManagementReport({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="-mx-3 -mt-3 flex min-h-[calc(100svh-var(--header-height)-1rem)] min-w-0 flex-1 flex-col gap-5 bg-background px-3 py-4 text-foreground sm:-mx-4 sm:-mt-4 sm:px-4 lg:-mt-6 lg:py-6">
+      <div className="revenue-zoho -mx-3 -mt-3 flex min-h-[calc(100svh-var(--header-height)-1rem)] min-w-0 flex-1 flex-col gap-4 bg-background px-3 py-4 text-foreground sm:-mx-4 sm:-mt-4 sm:px-4 lg:-mt-6 lg:py-5">
         <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
